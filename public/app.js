@@ -152,11 +152,14 @@ function mediaFrame(src,name) {
   return make('iframe',{src,title:name,loading:'lazy',allow:'fullscreen; picture-in-picture',allowFullscreen:true,referrerPolicy:'strict-origin-when-cross-origin'});
 }
 function place(item) {
-  const origin=item.origin.trim();
-  const query=origin+', France';
-  const view='https://maps.google.com/maps?output=embed&z=8&q='+encodeURIComponent(query);
+  const origin=(item.origin || '').trim();
+  const query=origin ? origin+', France' : 'France';
+  const view='https://maps.google.com/maps?output=embed&z='+(origin?8:5)+'&q='+encodeURIComponent(query);
   const external='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(query);
-  openModal('Origine · '+origin,make('div',{},mediaFrame(view,'Carte de '+origin),wrap(link('Ouvrir dans Google Maps',external))));
+  openModal('Carte de France · '+itemTitle(item),make('div',{},
+    make('p',{text:origin?'Origine indiquée — '+origin:'Aucun lieu d’origine indiqué pour ce morceau.'}),
+    mediaFrame(view,origin?'Carte de '+origin:'Carte de France'),
+    wrap(link('Ouvrir dans Google Maps',external))));
 }
 function videoEmbed(raw) {
   const url=new URL(raw);
@@ -171,12 +174,17 @@ function videoEmbed(raw) {
   }
   return '';
 }
-async function resourcePopup(item) {
-  const content=make('div',{},quiet('Ouverture…'));
+function resourcePopup(item) {
+  const content=make('div');
   openModal(item.title || kinds[item.kind] || 'Ressource',content);
+  void fillResource(item,content);
+}
+async function fillResource(item,content) {
+  content.replaceChildren(quiet('Ouverture…'));
   try{
-    const url=item.asset?objectURL(await api.asset(item.asset),content.isConnected?modalURLs:new Set()):safeLink(item.url);
-    if(!content.isConnected){if(url.startsWith('blob:'))URL.revokeObjectURL(url);return;}
+    const blob=item.asset?await api.asset(item.asset):null;
+    if(!content.isConnected)return;
+    const url=blob?objectURL(blob,modalURLs):safeLink(item.url);
     if(!url)throw new Error('Ce lien est indisponible.');
     const open=wrap(link(item.kind==='pdf'?'Ouvrir le PDF en plein écran':'Ouvrir dans un nouvel onglet',url));
     if(item.kind==='image')content.replaceChildren(make('img',{src:url,alt:item.title||'Image du cours'}),open);
@@ -186,6 +194,37 @@ async function resourcePopup(item) {
       content.replaceChildren(src?mediaFrame(src,item.title||'Vidéo'):quiet('La vidéo s’ouvre chez son hébergeur.'),open);
     }else content.replaceChildren(open);
   }catch(error){if(content.isConnected)content.replaceChildren(quiet(error.message));}
+}
+const trackResourceGroups={
+  video:{label:'Vidéos',empty:'Aucune vidéo associée à ce morceau.'},
+  image:{label:'Images',empty:'Aucune photo ou image de costume associée à ce morceau.'},
+  pdf:{label:'Livres et PDF',empty:'Aucun livre ou PDF associé à ce morceau.'},
+  link:{label:'Liens',empty:'Aucun lien associé à ce morceau.'}
+};
+function trackResources(item,kind) {
+  const group=trackResourceGroups[kind];
+  const resources=item.resources.filter(resource=>resource.kind===kind && (resource.url || resource.asset));
+  const content=make('div',{class:'resource-popup'});
+  openModal(group.label+' · '+itemTitle(item),content);
+  if(!resources.length){
+    content.append(quiet(group.empty));
+    return;
+  }
+  const choices=make('div',{class:'tools resource-choices',role:'group','aria-label':group.label+' du morceau'});
+  const viewer=make('div');
+  const buttons=resources.map((resource,index)=>button(resource.title||kinds[kind]+' '+(index+1),
+    ()=>show(resource,index),{'aria-pressed':'false'}));
+  function show(resource,index) {
+    clearURLs(modalURLs);
+    buttons.forEach((control,i)=>control.setAttribute('aria-pressed',String(i===index)));
+    // Replace the preview node so earlier downloads can't display after switching.
+    const panel=make('div');
+    viewer.replaceChildren(panel);
+    void fillResource(resource,panel);
+  }
+  choices.append(...buttons);
+  content.append(choices,viewer);
+  show(resources[0],0);
 }
 function lessonSlides(c) {
   const slides=c.slides?.length?c.slides:defaultSlides;
@@ -455,8 +494,11 @@ function renderTrack(key,list,item,index,editing) {
   },{class:'mark',title:mark.note||mark.label||clock(mark.at,true)}))):null;
   const start=button('Lire',()=>playFrom(key,item,cursorOf(item),true),{class:'primary'});
   const loops=make('details',{},make('summary',{text:'Boucle entre deux points'}),loopEditor(key,item,markers));
-  const resourceButtons=wrap(item.origin?button('Voir l’origine',()=>place(item)):null,
-    item.resources.map(r=>button(r.title||kinds[r.kind],()=>resourcePopup(r))));
+  const resourceButtons=make('div',{class:'tools track-resources',role:'group','aria-label':'Ressources de '+itemTitle(item)},
+    button('Carte de France',()=>place(item),{'aria-haspopup':'dialog'}),
+    Object.entries(trackResourceGroups)
+      .filter(([kind])=>kind!=='link'||item.resources.some(resource=>resource.kind==='link'))
+      .map(([kind,{label}])=>button(label,()=>trackResources(item,kind),{'aria-haspopup':'dialog'})));
   card.append(...[rowTitle,make('div',{class:'plot'},canvas,line),
     wrap(start,button('Arrêter',()=>desk.stop('Lecture arrêtée.')),time,waveform,
       markers.length?button('Lire au repère suivant',()=>{
@@ -466,7 +508,7 @@ function renderTrack(key,list,item,index,editing) {
         else notify('Tu es au dernier repère.');
       }):null),
     markerLine,loops,item.details?make('p',{class:'session-note note',text:item.details}):null,
-    item.origin||item.resources.length?resourceButtons:null,
+    resourceButtons,
     editing?trackEditor(key,list,item,index,setCursor):null].flat(Infinity).filter(Boolean));
   return card;
 }

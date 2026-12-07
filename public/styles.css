@@ -86,3 +86,7 @@ dialog .slide{min-height:53vh;display:grid;gap:.55rem;align-content:center;justi
 .session-note{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:780px){.shell{padding-inline:14px}.layout{grid-template-columns:1fr;gap:14px;padding-top:18px}.sidebar{position:static}.sidebar nav{display:flex;flex-wrap:wrap}.gate{grid-template-columns:1fr;padding-block:2rem}.gate p{max-width:48ch}}
 @media(max-width:484px){.head-inner{height:auto;min-height:58px;padding-block:.3rem}.head-inner button{font-size:.84rem}.edit-row,.field-grid{grid-template-columns:1fr 1fr}.plot{height:61px}.track .tools{gap:.35rem}.track button{padding:.4rem .54rem}}
+
+.track .track-resources{border-top:1px solid var(--line);padding-top:.55rem;margin-top:.7rem}
+.resource-choices{margin-bottom:.8rem}
+.resource-choices button[aria-pressed="true"]{color:#fff;background:var(--wine);border-color:var(--wine)}
