@@ -1,6 +1,8 @@
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js';
 import {OnlineApi, DemoApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js';
 
+import { mapOrigin } from './map-origin.js';
+
 const $=(selector,root=document)=>root.querySelector(selector);
 const demo=previewMode(), api=demo?new DemoApi():new OnlineApi();
 const modal=$('#modal'), modalBody=$('#modal-body');
@@ -9,6 +11,7 @@ const kinds={video:'Vidéo',image:'Image ou costume',pdf:'PDF ou livre',link:'Li
 const toolsText={scratch:'Scratch',echo:'Écho court',filter:'Filtre passe-bas'};
 const notifyNode=$('#notice');
 let state={assets:{},courses:[],comments:{}}, selected='', draft=null, noticeTimer=0, busy=false;
+let cleanupMap=null;
 let openedSlide=null, modalURLs=new Set(), pageURLs=new Set(), paintFrame=0;
 let controls=new Map(), statusFields=new Map();
 const cursors=new Map(), waveforms=new Map(), playbackOptions={
@@ -132,7 +135,12 @@ async function saveCourse() {
   finally{busy=false;if(buttonNode)buttonNode.disabled=false;}
 }
 
+function clearMap() {
+  cleanupMap?.();
+  cleanupMap=null;
+}
 function openModal(heading,content) {
+  clearMap();
   openedSlide=null;
   clearURLs(modalURLs);
   $('#modal-title').textContent=heading;
@@ -142,6 +150,7 @@ function openModal(heading,content) {
 function closeModal(){if(modal.open)modal.close();}
 $('#close-modal').onclick=closeModal;
 modal.addEventListener('close',()=>{
+  clearMap();
   openedSlide=null;
   modalBody.replaceChildren();
   clearURLs(modalURLs);
@@ -153,13 +162,60 @@ function mediaFrame(src,name) {
 }
 function place(item) {
   const origin=(item.origin || '').trim();
-  const query=origin ? origin+', France' : 'France';
-  const view='https://maps.google.com/maps?output=embed&z='+(origin?8:5)+'&q='+encodeURIComponent(query);
-  const external='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(query);
+  const query=origin || 'France';
+  const leaflet=window.L;
+  const external='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(origin?query+', France':query);
+  const mapNode=make('div',{class:'origin-map',role:'region','aria-label':'Carte de France avec origine du morceau'});
+  const status=make('p',{class:'quiet','aria-live':'polite',text:origin?'Recherche du lieu…':'Aucun lieu d’origine indiqué.'});
+  const closer=button('+',()=>map.zoomIn(1,{animate:false}),{'aria-label':'Agrandir la carte',title:'Agrandir la carte'});
+  const wider=button('−',()=>map.zoomOut(1,{animate:false}),{'aria-label':'Réduire la carte',title:'Réduire la carte'});
+  const france=button('Toute la France',()=>map.fitBounds(franceBounds,frameOptions()));
+  const locate=origin?button('Voir l’origine',()=>{
+    if(position)map.setView(position.latLng,position.regional?8:12,{animate:false});
+  },{disabled:true}):null;
+  const controls=wrap(closer,wider,france,locate);
   openModal('Carte de France · '+itemTitle(item),make('div',{},
-    make('p',{text:origin?'Origine indiquée — '+origin:'Aucun lieu d’origine indiqué pour ce morceau.'}),
-    mediaFrame(view,origin?'Carte de '+origin:'Carte de France'),
+    origin?make('p',{text:'Origine indiquée — '+origin}):null,
+    leaflet?controls:null,leaflet?mapNode:null,status,
     wrap(link('Ouvrir dans Google Maps',external))));
+  if(!leaflet){
+    status.textContent='La carte est indisponible. Tu peux ouvrir le lieu dans Google Maps.';
+    return;
+  }
+  const frameOptions=()=>({padding:[16,16],animate:false});
+  const franceBounds=[[41.15,-5.45],[51.2,10.08]];
+  const map=leaflet.map(mapNode,{zoomControl:false,minZoom:3,maxZoom:19,scrollWheelZoom:true});
+  const controller=new AbortController();
+  let position=null;
+  map.fitBounds(franceBounds,frameOptions());
+  leaflet.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',
+    maxNativeZoom:19,maxZoom:19
+  }).addTo(map);
+  const measure=new ResizeObserver(()=>map.invalidateSize({pan:false}));
+  measure.observe(mapNode);
+  cleanupMap=()=>{
+    controller.abort();
+    measure.disconnect();
+    map.remove();
+  };
+  if(!origin)return;
+  mapOrigin(origin,controller.signal).then(result=>{
+    if(controller.signal.aborted)return;
+    if(!result){
+      status.textContent='Lieu non localisé. Précise la commune avec son code postal ou recherche-la dans Google Maps.';
+      return;
+    }
+    position=result;
+    const pin=leaflet.divIcon({className:'origin-marker',html:'<span></span>',iconSize:[26,32],iconAnchor:[13,31],tooltipAnchor:[0,-27]});
+    const description=result.regional?'Point de repère dans la région '+origin:origin;
+    leaflet.marker(result.latLng,{icon:pin,title:description,alt:description})
+      .addTo(map).bindTooltip(make('span',{text:description}),{direction:'top'});
+    locate.disabled=false;
+    status.textContent=result.regional?'L’épingle indique un point de repère dans la région.':'L’épingle indique le lieu d’origine.';
+  }).catch(()=>{
+    if(!controller.signal.aborted)status.textContent='Recherche momentanément indisponible. Tu peux ouvrir le lieu dans Google Maps.';
+  });
 }
 function videoEmbed(raw) {
   const url=new URL(raw);
