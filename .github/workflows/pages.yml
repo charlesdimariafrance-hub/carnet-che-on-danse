@@ -26,15 +26,11 @@ jobs:
         run: |
           node --input-type=module <<'JS'
           import {writeFileSync} from 'node:fs';
-          const value = (process.env.CHE_API_URL || '').trim();
-          if (!value) {
-            writeFileSync('public/config.js', 'window.CHE_WAITING_FOR_SERVER = true;\n');
-          } else {
-            const url = new URL(value);
-            if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash ||
-                url.pathname !== '/') throw new Error('CHE_API_URL doit contenir uniquement l’origine HTTPS de l’API.');
-            writeFileSync('public/config.js', 'window.CHE_API = '+JSON.stringify(url.origin)+';\n');
-          }
+          const value = (process.env.CHE_API_URL || 'https://serveur-carnet-che-on-danse.amazingwand4.chatgpt.site').trim();
+          const url = new URL(value);
+          if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash ||
+              url.pathname !== '/') throw new Error('CHE_API_URL doit contenir uniquement l’origine HTTPS de l’API.');
+          writeFileSync('public/config.js', 'window.CHE_API = '+JSON.stringify(url.origin)+';\n');
           JS
       - uses: actions/upload-pages-artifact@v3
         with:

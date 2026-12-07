@@ -1,0 +1,75 @@
+name: Publier les MP3 dans les Releases
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '13,28,43,58 * * * *'
+  push:
+    branches: [main]
+    paths: [.github/workflows/audio-releases.yml]
+permissions:
+  contents: write
+  id-token: write
+concurrency:
+  group: carnet-audio-releases
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      CARNET_API: https://serveur-carnet-che-on-danse.amazingwand4.chatgpt.site
+    steps:
+      - name: Synchroniser les nouveaux fichiers audio
+        shell: bash
+        run: |
+          set -euo pipefail
+          oidc_json=$(curl --silent --show-error --fail --get \
+            --data-urlencode 'audience=che-danse-audio-1487215719' \
+            --header "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL")
+          oidc=$(jq -er '.value' <<<"$oidc_json")
+          printf '::add-mask::%s\n' "$oidc"
+          queue=$(curl --silent --show-error --fail --retry 2 \
+            --header "Authorization: Bearer $oidc" "$CARNET_API/api/release/queue")
+          count=$(jq 'length' <<<"$queue")
+          if [[ "$count" == 0 ]]; then
+            echo 'Aucun morceau en attente.'
+            exit 0
+          fi
+
+          tag=bibliotheque-audio
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_SHA" \
+              --title 'Bibliothèque audio · Che, on danse !' \
+              --notes 'Musiques des cours et des représentations de Che, on danse !'
+          fi
+          scratch=$(mktemp -d)
+          trap 'rm -rf "$scratch"' EXIT
+          while IFS=$'\t' read -r id mime; do
+            [[ "$id" =~ ^[a-f0-9]{64}$ ]] || exit 1
+            case "$mime" in
+              audio/mpeg) extension=mp3 ;;
+              audio/wav) extension=wav ;;
+              audio/ogg) extension=ogg ;;
+              audio/mp4) extension=m4a ;;
+              *) exit 1 ;;
+            esac
+            name="$id.$extension"
+            current=$(gh release view "$tag" --json assets --jq '.assets[].name')
+            if ! grep -Fxq "$name" <<<"$current"; then
+              curl --silent --show-error --fail --retry 2 \
+                --header "Authorization: Bearer $oidc" \
+                --output "$scratch/$name" "$CARNET_API/api/release/$id"
+              printf '%s  %s\n' "$id" "$scratch/$name" | sha256sum --check --status
+              gh release upload "$tag" "$scratch/$name"
+              rm -f "$scratch/$name"
+            fi
+            curl --silent --show-error --fail --retry 2 --request PUT \
+              --header 'Content-Type: application/json' \
+              --header "Authorization: Bearer $oidc" \
+              --data "$(jq -cn --arg name "$name" '{filename:$name}')" \
+              "$CARNET_API/api/release/$id" >/dev/null
+          done < <(jq -r '.[] | [.id, .mime] | @tsv' <<<"$queue")
+          echo "$count morceau(x) synchronisé(s)."
