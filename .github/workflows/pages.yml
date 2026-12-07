@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths: [public/**, .github/workflows/pages.yml]
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -35,5 +36,21 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
+          name: github-pages-${{ github.run_attempt }}
+      - name: Attendre la disponibilité de l’archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_ARTIFACT: github-pages-${{ github.run_attempt }}
+        run: |
+          for attempt in {1..8}; do
+            if count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$PAGES_ARTIFACT" --jq '.total_count') && [[ $count == 1 ]]; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo 'GitHub Pages ne voit pas encore l’archive du site.' >&2
+          exit 1
       - uses: actions/deploy-pages@v4
         id: deployment
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
