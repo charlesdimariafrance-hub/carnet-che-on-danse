@@ -94,6 +94,7 @@ function logout() {
   selected='';
   state={assets:{},courses:[],comments:{}};
   render();
+  window.scrollTo({top:0,behavior:'instant'});
 }
 function choose(id) {
   if(!acceptableChange())return;
@@ -964,6 +965,8 @@ loginForm.addEventListener('submit',async event=>{
     await api.login(form.get('role'),form.get('code'));
     await refresh();
     loginForm.querySelector('[name=code]').value='';
+    if(location.hash==='#acces')history.replaceState(null,'',location.pathname+location.search);
+    window.scrollTo({top:0,behavior:'instant'});
     feedback.textContent='';
   }catch(error){
     api.logout();

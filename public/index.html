@@ -5,30 +5,39 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Les cours de danse de Che, on danse !">
 <title>Le carnet de cours · Che, on danse !</title>
-<link rel="preload" href="instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="cormorant.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="leaflet.css">
-<link rel="stylesheet" href="styles.css?v=carnet-editorial">
+<link rel="stylesheet" href="styles.css?v=carnet-plein-ecran">
 <script src="config.js"></script>
 <script src="leaflet.js"></script>
-<script type="module" src="app.js?v=carnet-editorial"></script>
+<script type="module" src="app.js?v=carnet-plein-ecran"></script>
 </head>
 <body class="signed-out">
 <header class="site-header">
   <div class="shell head-inner">
     <a href="#" class="signature">Che, on danse !</a>
+    <a class="public-access" href="#acces">Connexion</a>
     <div id="account" class="tools"></div>
   </div>
 </header>
 <main class="shell">
   <section id="login" class="gate">
-    <div class="gate-copy">
-      <div class="gate-intro">
+    <div class="gate-hero">
+      <img class="gate-image" src="fest-noz-yaouank.webp" width="1280" height="853" alt="" fetchpriority="high">
+      <div class="shell gate-intro">
         <p class="kicker">Danses traditionnelles françaises</p>
-        <h1>Le carnet<br><em>de cours.</em></h1>
-        <p>Musiques, repères et ressources pour retrouver les danses du cours.</p>
+        <h1>Le carnet<br><em>de cours</em></h1>
+        <p>Retrouve les musiques, les pas et les ressources de chaque cours.</p>
+        <a class="button primary gate-cta" href="#acces">Ouvrir le carnet <span aria-hidden="true">→</span></a>
+      </div>
+      <a class="gate-scroll" href="#acces" aria-label="Descendre à la connexion"><span aria-hidden="true">↓</span></a>
+    </div>
+    <section id="acces" class="shell gate-access" aria-labelledby="access-title" tabindex="-1">
+      <div class="access-intro">
+        <h2 id="access-title">Accéder au carnet</h2>
+        <p>Choisis ton espace et saisis le code d’accès.</p>
       </div>
       <form id="login-form" class="paper">
-        <h2>Accéder au carnet</h2>
         <label>Espace<select name="role"><option value="student">Élèves</option><option value="admin">Professeur</option></select></label>
         <label>Code d’accès<input type="password" name="code" autocomplete="current-password" required></label>
         <button class="primary">Entrer</button>
@@ -39,14 +48,12 @@
         <h2>Ouverture prochaine</h2>
         <p>Le carnet est en cours de mise en ligne. L’accès par code sera disponible une fois le serveur connecté.</p>
       </aside>
-    </div>
-    <figure class="gate-visual">
-      <img src="fest-noz-yaouank.webp" width="1280" height="853" alt="Danseurs réunis au fest-noz Yaouank à Rennes" fetchpriority="high">
-      <figcaption>
-        <span>Fest-noz Yaouank · Rennes, 2022</span>
-        <span><a href="https://commons.wikimedia.org/wiki/File:Fest-noz_Festival_Yaouank_2022_-_danseurs.jpg">Jérémy Kergourlay</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></span>
-      </figcaption>
-    </figure>
+    </section>
+    <footer class="gate-credit">
+      <div class="shell">
+        Fest-noz Yaouank · Rennes, 2022 · <a href="https://commons.wikimedia.org/wiki/File:Fest-noz_Festival_Yaouank_2022_-_danseurs.jpg">Jérémy Kergourlay</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>
+      </div>
+    </footer>
   </section>
   <section id="workspace" hidden></section>
 </main>
