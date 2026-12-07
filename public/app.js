@@ -182,9 +182,9 @@ function place(item) {
     status.textContent='La carte est indisponible. Tu peux ouvrir le lieu dans Google Maps.';
     return;
   }
-  const frameOptions=()=>({padding:[16,16],animate:false});
+  const frameOptions=()=>({padding:[10,10],animate:false});
   const franceBounds=[[41.15,-5.45],[51.2,10.08]];
-  const map=leaflet.map(mapNode,{zoomControl:false,minZoom:3,maxZoom:19,scrollWheelZoom:true});
+  const map=leaflet.map(mapNode,{zoomControl:false,minZoom:3,maxZoom:19,zoomSnap:.1,scrollWheelZoom:true});
   const controller=new AbortController();
   let position=null;
   map.fitBounds(franceBounds,frameOptions());
