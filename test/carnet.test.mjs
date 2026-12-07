@@ -73,7 +73,11 @@ test('code serveur, partage limité, 15 morceaux, médias dédupliqués, comment
   assert.equal(await readdir(join(dir,'media')).then(rows=>rows.length),15);
   assert.equal((await request(mediaPath,auth(s))).status,404);
   assert.deepEqual(await (await request('/api/state',auth(s))).json().then(x=>x.assets),{});
-  const course={title:'Cours de 15 morceaux',date:'2026-12-07',players:{students:tracks,show:tracks.slice(0,5)}};
+  const course={title:'Cours de 15 morceaux',date:'2026-12-07',players:{students:tracks,show:tracks.slice(0,5)},
+    slides:[{title:'Danse en vidéo',video:'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      link:'https://example.org/inscription',linkLabel:'Inscription'},
+    {title:'Lien invalide',video:'javascript:alert(1)'}]
+  };
   assert.equal((await request('/api/courses/cours-1',json('PUT',course,s))).status,403);
   const added=await request('/api/courses/cours-1',json('PUT',course,a));
   assert.equal(added.status,200);
@@ -97,6 +101,9 @@ test('code serveur, partage limité, 15 morceaux, médias dédupliqués, comment
   const restored=await (await request('/api/state',auth(s))).json();
   assert.equal(restored.courses.length,2);
   assert.equal(restored.comments['cours-1'][0].message,'Repère 2 compris.');
+  assert.equal(restored.courses[0].slides[0].video,course.slides[0].video);
+  assert.equal(restored.courses[0].slides[0].link,course.slides[0].link);
+  assert.equal(restored.courses[0].slides[1].video,'');
   assert.equal(Object.keys(restored.assets).length,15);
 });
 

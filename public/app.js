@@ -12,6 +12,7 @@ const toolsText={scratch:'Scratch',echo:'Écho court',filter:'Filtre passe-bas'}
 const notifyNode=$('#notice');
 let state={assets:{},courses:[],comments:{}}, selected='', draft=null, noticeTimer=0, busy=false;
 let cleanupMap=null;
+let stopSlideshow=null;
 let openedSlide=null, modalURLs=new Set(), pageURLs=new Set(), paintFrame=0;
 let controls=new Map(), statusFields=new Map();
 const cursors=new Map(), waveforms=new Map(), playbackOptions={
@@ -140,6 +141,8 @@ function clearMap() {
   cleanupMap=null;
 }
 function openModal(heading,content) {
+  stopSlideshow?.();
+  stopSlideshow=null;
   clearMap();
   openedSlide=null;
   clearURLs(modalURLs);
@@ -150,6 +153,8 @@ function openModal(heading,content) {
 function closeModal(){if(modal.open)modal.close();}
 $('#close-modal').onclick=closeModal;
 modal.addEventListener('close',()=>{
+  stopSlideshow?.();
+  stopSlideshow=null;
   clearMap();
   openedSlide=null;
   modalBody.replaceChildren();
@@ -283,35 +288,89 @@ function trackResources(item,kind) {
   content.append(choices,viewer);
   show(resources[0],0);
 }
+function slideVideo(url,name) {
+  const embedded=videoEmbed(url);
+  if(embedded){
+    const playback=new URL(embedded);
+    playback.searchParams.set('autoplay','1');
+    const frame=mediaFrame(playback.href,'Vidéo · '+name);
+    frame.allow='autoplay; fullscreen; picture-in-picture';
+    return frame;
+  }
+  const source=new URL(url);
+  if(source.protocol==='https:' && /\.(mp4|webm|ogg)$/i.test(source.pathname)){
+    return make('video',{src:url,controls:true,preload:'none',playsInline:true,'aria-label':'Vidéo · '+name});
+  }
+  return null;
+}
 function lessonSlides(c) {
   const slides=c.slides?.length?c.slides:defaultSlides;
-  const content=make('div');
-  openModal('Cours de danse en ligne',content);
-  let index=0;
-  const draw=()=>{
-    const s=slides[index];
-    const image=s.image?make('img',{hidden:true,alt:s.title||'Illustration du cours'}):null;
-    const url=safeLink(s.link);
-    content.replaceChildren(make('div',{class:'slide'},title(s.title||'Cours en ligne','h3'),image,make('p',{text:s.body}),
-      url?link(s.linkLabel||'Ouvrir le lien',url):null),
-      wrap(button('Précédente',()=>{index--;draw();},{disabled:index===0}),
-        make('span',{class:'quiet',text:(index+1)+' / '+slides.length}),
-        button('Suivante',()=>{index++;draw();},{disabled:index===slides.length-1}),
-        button('Plein écran',()=>{if(document.fullscreenElement===modal)document.exitFullscreen?.();else modal.requestFullscreen?.().catch(handle);})));
+  const stage=make('div');
+  let index=0, timer=0, paused=false;
+  const previous=button('Précédente',()=>advance(-1));
+  const next=button('Suivante',()=>advance(1));
+  const count=make('span',{class:'quiet','aria-live':'polite'});
+  const automatic=button('Pause',()=>{
+    if(index===slides.length-1){paused=false;index=0;draw();return;}
+    paused=!paused;
+    schedule();
+  });
+  const fullscreen=button('Plein écran',()=>{
+    if(document.fullscreenElement===modal)document.exitFullscreen?.();
+    else modal.requestFullscreen?.().catch(handle);
+  });
+  openModal('Cours de danse en ligne',make('div',{},stage,wrap(previous,count,next,automatic,fullscreen)));
+  function schedule() {
+    clearTimeout(timer);
+    automatic.hidden=slides.length<2;
+    automatic.textContent=index===slides.length-1?'Revoir le diaporama':paused?'Reprendre':'Pause';
+    if(!paused&&index<slides.length-1)timer=window.setTimeout(()=>advance(1),6000);
+  }
+  function advance(direction) {
+    const target=index+direction;
+    if(target>=0&&target<slides.length){index=target;draw();}
+  }
+  function draw() {
+    clearURLs(modalURLs);
+    const s=slides[index],name=s.title||'Cours en ligne';
+    const video=safeLink(s.video),url=safeLink(s.link);
+    const image=!video&&s.image?make('img',{hidden:true,alt:s.title||'Illustration du cours'}):null;
+    const media=video?make('div',{class:'slide-media'}):image;
+    if(video)media.append(button('Lire la vidéo',()=>{
+      paused=true;
+      schedule();
+      const player=slideVideo(video,name);
+      media.replaceChildren(player||link('Ouvrir la vidéo dans un nouvel onglet',video));
+      if(player?.tagName==='VIDEO')player.play().catch(()=>{});
+      else if(player)player.focus();
+    },{class:'primary'}));
+    const slide=make('div',{class:'slide'+(media?' slide-with-media':''),
+      onclick:event=>{
+        if(!event.target.closest('a,button,video,iframe'))advance(1);
+      }},
+      title(name,'h3'),s.body?make('p',{text:s.body}):null,media,
+      url?link(s.linkLabel||'Ouvrir le lien',url):null);
+    stage.replaceChildren(slide);
+    previous.disabled=index===0;
+    next.disabled=index===slides.length-1;
+    count.textContent=(index+1)+' / '+slides.length;
     if(image)api.asset(s.image).then(blob=>{
       if(image.isConnected){image.src=objectURL(blob,modalURLs);image.hidden=false;}
     }).catch(()=>{});
-  };
+    schedule();
+  }
+  stopSlideshow=()=>clearTimeout(timer);
+  openedSlide=advance;
   draw();
-  openedSlide=direction=>{
-    const next=index+direction;
-    if(next>=0&&next<slides.length){index=next;draw();}
-  };
 }
 modal.addEventListener('keydown',event=>{
-  if(openedSlide&&['ArrowLeft','ArrowRight'].includes(event.key)){
+  if(!openedSlide||event.target.closest?.('video,textarea,input,select'))return;
+  const backward=['ArrowLeft','PageUp'].includes(event.key);
+  const forward=['ArrowRight','PageDown'].includes(event.key) ||
+    (event.key===' ' && !event.target.closest?.('button,a'));
+  if(backward||forward){
     event.preventDefault();
-    openedSlide(event.key==='ArrowLeft'?-1:1);
+    openedSlide(backward?-1:1);
   }
 });
 
@@ -718,12 +777,14 @@ function slideEditor(list) {
       title('Diapositive '+(index+1),'h4'),
       make('div',{class:'field-grid'},textField('Titre',s.title,value=>s.title=value,{maxLength:160}),
         textarea('Texte',s.body,value=>s.body=value,{maxLength:1500}),
-        textField('Lien de vidéo ou d’inscription',s.link,value=>s.link=value,{type:'url',maxLength:2000}),
-        textField('Texte du bouton',s.linkLabel,value=>s.linkLabel=value,{maxLength:80}),
-        editAssetField('Illustration','image/png,image/jpeg,image/webp,image/gif','image',s.image,v=>s.image=v)),
+        textField('Vidéo de la diapositive',s.video,value=>s.video=value,{type:'url',placeholder:'Lien YouTube, Vimeo ou MP4',maxLength:2000}),
+        editAssetField('Image de la diapositive','image/png,image/jpeg,image/webp,image/gif','image',s.image,v=>s.image=v),
+        textField('Lien du bouton',s.link,value=>s.link=value,{type:'url',placeholder:'Lien d’inscription, par exemple',maxLength:2000}),
+        textField('Texte du bouton',s.linkLabel,value=>s.linkLabel=value,{maxLength:80})),
+      quiet('Si une vidéo et une image sont renseignées, la diapositive affiche la vidéo.'),
       wrap(button('Retirer cette diapositive',()=>{list.splice(index,1);draw();}))),
       ),make('p',{},button('Ajouter une diapositive',()=>{
-        list.push({id:uid(),title:'',body:'',link:'',linkLabel:'',image:''});draw();
+        list.push({id:uid(),title:'',body:'',video:'',link:'',linkLabel:'',image:''});draw();
       })));
   };
   draw();
