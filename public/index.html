@@ -7,10 +7,11 @@
 <title>Le carnet de cours · Che, on danse !</title>
 <link rel="preload" href="cormorant.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="leaflet.css">
-<link rel="stylesheet" href="styles.css?v=carnet-plein-ecran">
+<link rel="stylesheet" href="styles.css?v=accueil-anime">
 <script src="config.js"></script>
 <script src="leaflet.js"></script>
-<script type="module" src="app.js?v=carnet-plein-ecran"></script>
+<script type="module" src="app.js?v=accueil-anime"></script>
+<script type="module" src="hero.js?v=accueil-anime"></script>
 </head>
 <body class="signed-out">
 <header class="site-header">
@@ -23,7 +24,9 @@
 <main class="shell">
   <section id="login" class="gate">
     <div class="gate-hero">
-      <img class="gate-image" src="fest-noz-yaouank.webp" width="1280" height="853" alt="" fetchpriority="high">
+      <div class="gate-media" aria-hidden="true">
+        <img class="gate-image gate-current" src="accueil/danse.webp" width="768" height="432" alt="" fetchpriority="high">
+      </div>
       <div class="shell gate-intro">
         <p class="kicker">Danses traditionnelles françaises</p>
         <h1>Le carnet<br><em>de cours</em></h1>
@@ -31,6 +34,7 @@
         <a class="button primary gate-cta" href="#acces">Ouvrir le carnet <span aria-hidden="true">→</span></a>
       </div>
       <a class="gate-scroll" href="#acces" aria-label="Descendre à la connexion"><span aria-hidden="true">↓</span></a>
+      <button type="button" class="gate-motion" aria-label="Mettre le fond animé en pause" hidden></button>
     </div>
     <section id="acces" class="shell gate-access" aria-labelledby="access-title" tabindex="-1">
       <div class="access-intro">
@@ -51,7 +55,7 @@
     </section>
     <footer class="gate-credit">
       <div class="shell">
-        Fest-noz Yaouank · Rennes, 2022 · <a href="https://commons.wikimedia.org/wiki/File:Fest-noz_Festival_Yaouank_2022_-_danseurs.jpg">Jérémy Kergourlay</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>
+        Photo des musiciens © Thomas Noble
       </div>
     </footer>
   </section>

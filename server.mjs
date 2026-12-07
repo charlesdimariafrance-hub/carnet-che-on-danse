@@ -8,7 +8,7 @@ import {createGitHubMedia} from './lib/github-media.mjs';
 import {openStore, assets, assetPattern, idPattern, detectMime, normalizeCourse, RequestError} from './lib/data.mjs';
 
 const publicDirectory = fileURLToPath(new URL('./public/', import.meta.url));
-const staticMime = {'.webp':'image/webp','.woff2':'font/woff2','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8'};
+const staticMime = {'.mp4':'video/mp4','.webp':'image/webp','.woff2':'font/woff2','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8'};
 const digest = value => createHash('sha256').update(value).digest();
 const equal = (a,b) => a.length === b.length && timingSafeEqual(a,b);
 
@@ -78,7 +78,7 @@ export async function createApp(options) {
       const path = new URL(req.url,'http://local').pathname;
       const method = req.method;
       if (!path.startsWith('/api/')) {
-        if (!['GET','HEAD'].includes(method) || !/^\/(?:[\w.-]+)?$/.test(path)) return send(404,{error:'Page introuvable.'});
+        if (!['GET','HEAD'].includes(method) || !/^\/(?:accueil\/)?(?:[\w.-]+)?$/.test(path)) return send(404,{error:'Page introuvable.'});
         const file = join(publicDirectory,path === '/' ? 'index.html' : path.slice(1));
         const mime = staticMime[extname(file)];
         if (!mime) return send(404,{error:'Page introuvable.'});
