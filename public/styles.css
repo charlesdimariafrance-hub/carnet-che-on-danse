@@ -94,3 +94,5 @@ dialog .slide{min-height:53vh;display:grid;gap:.55rem;align-content:center;justi
 .origin-map{height:clamp(265px,53vh,540px);width:100%;margin-top:.6rem;border:1px solid var(--line);border-radius:5px;background:#e4e9e0}
 .origin-marker span{display:block;width:23px;height:23px;margin:1px;border:2px solid #fff;border-radius:50% 50% 50% 0;background:var(--wine);color:#fff;transform:rotate(-45deg);box-shadow:0 1px 4px #19263870}
 .origin-marker span::after{content:"";position:absolute;width:7px;height:7px;inset:6px;border-radius:50%;background:currentColor}
+
+.origin-tooltip{max-width:min(235px,63vw);white-space:normal;overflow-wrap:anywhere}

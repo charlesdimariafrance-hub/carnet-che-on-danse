@@ -209,8 +209,9 @@ function place(item) {
     position=result;
     const pin=leaflet.divIcon({className:'origin-marker',html:'<span></span>',iconSize:[26,32],iconAnchor:[13,31],tooltipAnchor:[0,-27]});
     const description=result.regional?'Point de repère dans la région '+origin:origin;
-    leaflet.marker(result.latLng,{icon:pin,title:description,alt:description})
-      .addTo(map).bindTooltip(make('span',{text:description}),{direction:'top'});
+    const marker=leaflet.marker(result.latLng,{icon:pin}).addTo(map);
+    marker.getElement().setAttribute('aria-label',description);
+    marker.bindTooltip(make('span',{text:origin}),{direction:'top',permanent:true,className:'origin-tooltip'});
     locate.disabled=false;
     status.textContent=result.regional?'L’épingle indique un point de repère dans la région.':'L’épingle indique le lieu d’origine.';
   }).catch(()=>{
