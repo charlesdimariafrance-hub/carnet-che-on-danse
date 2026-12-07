@@ -773,6 +773,10 @@ async function uploadAsset(file,kind) {
 }
 
 const loginForm=$('#login-form');
+if (window.CHE_WAITING_FOR_SERVER === true && !demo) {
+  loginForm.hidden = true;
+  $('#server-pending').hidden = false;
+}
 if(demo){
   const info=$('#demo-info');
   info.hidden=false;
