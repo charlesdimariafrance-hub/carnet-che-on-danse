@@ -1,0 +1,307 @@
+export function seconds(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? Math.max(0,value) : null;
+  const raw=String(value??'').trim().replace(',','.');
+  if (!raw) return null;
+  if (/^\d+(\.\d+)?$/.test(raw)) return Number(raw);
+  if (/^\d+:[0-5]?\d(\.\d+)?$/.test(raw)) {
+    const [minutes,remainder]=raw.split(':').map(Number);
+    return minutes*60+remainder;
+  }
+  return null;
+}
+export function clock(value=0, precise=false) {
+  const hundredths=Math.round(Math.max(0,value)*100);
+  const whole=Math.floor(hundredths/100);
+  return Math.floor(whole/60)+':'+String(whole%60).padStart(2,'0')+
+    (precise?'.'+String(hundredths%100).padStart(2,'0'):'');
+}
+const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
+
+export function planSequence(entries, getDuration) {
+  const rows=entries.map(entry=>{
+    const duration=getDuration(entry.asset);
+    const start=clamp(entry.start??0,0,Math.max(0,duration-.05));
+    const end=clamp(entry.end??duration,start+.05,duration);
+    return {entry,start,end,length:end-start,at:0,incoming:0,overlap:0};
+  });
+  for(let i=0;i<rows.length-1;i++){
+    const row=rows[i], next=rows[i+1];
+    row.overlap=clamp(row.entry.transition?.overlap??0,0,
+      Math.max(0,Math.min(row.length-row.incoming-.02,next.length-.02)));
+    next.incoming=row.overlap;
+    next.at=row.at+row.length-row.overlap;
+  }
+  return rows;
+}
+
+export function trimPlanForPreview(rows, index) {
+  if(index<0 || index>=rows.length-1) return [];
+  const pair=structuredClone(rows.slice(index,index+2));
+  const first=pair[0], next=pair[1];
+  const offset=Math.min(first.length, Math.max(0,first.length-first.overlap-2));
+  first.start+=offset;
+  first.length-=offset;
+  first.at=0;
+  first.incoming=0;
+  next.at=first.length-first.overlap;
+  next.incoming=first.overlap;
+  next.length=Math.min(next.length, first.overlap+3);
+  next.end=next.start+next.length;
+  next.overlap=0;
+  return pair;
+}
+
+export class AudioDesk {
+  constructor(fetchAsset, duration, onState) {
+    this.fetchAsset=fetchAsset;
+    this.duration=duration;
+    this.onState=onState;
+    this.cache=new Map();
+    this.generation=0;
+    this.nodes=new Set();
+  }
+  get context() {
+    return this.audioContext??=new (window.AudioContext||window.webkitAudioContext)();
+  }
+  async buffer(id) {
+    if(this.cache.has(id)) {
+      const entry=this.cache.get(id);
+      this.cache.delete(id);
+      this.cache.set(id,entry);
+      return entry;
+    }
+    const request=(async()=>{
+      const data=await this.fetchAsset(id);
+      return this.context.decodeAudioData(await data.arrayBuffer());
+    })();
+    this.cache.set(id,request);
+    if(this.cache.size>4) this.cache.delete(this.cache.keys().next().value);
+    request.catch(()=>{if(this.cache.get(id)===request)this.cache.delete(id);});
+    return request;
+  }
+  dropCache() { this.cache.clear(); }
+
+  keep(node, disconnect) {
+    this.nodes.add(node);
+    node.onended=()=>{
+      this.nodes.delete(node);
+      node.disconnect();
+      disconnect?.();
+    };
+  }
+  stop(message='') {
+    this.generation++;
+    window.clearInterval(this.scheduler);
+    for(const node of this.nodes){
+      try{node.stop();}catch{}
+      node.disconnect();
+    }
+    this.nodes.clear();
+    this.player=null;
+    this.current=null;
+    this.onState({message});
+  }
+
+  beep(at, accent) {
+    const oscillator=this.context.createOscillator(), gain=this.context.createGain();
+    oscillator.frequency.value=accent?960:670;
+    oscillator.connect(gain).connect(this.context.destination);
+    gain.gain.setValueAtTime(.0001,at);
+    gain.gain.exponentialRampToValueAtTime(.13,at+.012);
+    gain.gain.exponentialRampToValueAtTime(.0001,at+.115);
+    this.keep(oscillator,()=>gain.disconnect());
+    oscillator.start(at);
+    oscillator.stop(at+.13);
+  }
+  startTime(count,audible) {
+    const now=this.context.currentTime+.11;
+    if(count && audible) for(let i=0;i<count;i++) this.beep(now+i,i===count-1);
+    return now+count;
+  }
+  async play(player, entries, settings = {}) {
+    this.stop();
+    const generation=this.generation;
+    this.player=player;
+    this.onState({player,message:'Chargement de la musique…'});
+    try {
+      await this.context.resume();
+      const rows=settings.rows??planSequence(entries,this.duration);
+      if(!rows.length) return this.stop('La liste est vide.');
+      const firstCount=Math.min(rows.length,rows[0].overlap>0?2:1);
+      const prepared=new Map();
+      const prepare=index=>{
+        if(index<rows.length && !prepared.has(index)) {
+          const p=this.buffer(rows[index].entry.asset).then(buffer=>({buffer}),error=>({error}));
+          prepared.set(index,p);
+        }
+      };
+      for(let i=0;i<firstCount;i++)prepare(i);
+      await Promise.all(prepared.values());
+      if(generation!==this.generation)return;
+      for(const result of prepared.values())if((await result).error) throw (await result).error;
+      let base=this.startTime(settings.count??0,settings.audible);
+      let next=0, busy=false;
+      const run=async()=>{
+        if(generation!==this.generation || busy)return;
+        const now=this.context.currentTime;
+        while(next<rows.length && rows[next].at+base<=now+1.2){
+          const index=next++;
+          busy=true;
+          prepare(index);
+          const ready=await prepared.get(index);
+          if(generation!==this.generation)return;
+          busy=false;
+          prepared.delete(index);
+          if(ready.error) return this.stop('Un morceau n’a pas pu être décodé.');
+          const nominal=base+rows[index].at;
+          const at=Math.max(this.context.currentTime+.045,nominal);
+          if(at-nominal>.025)base+=at-nominal;
+          try{this.schedule(rows,index,ready.buffer,at);}
+          catch{return this.stop('Ce passage n’a pas pu être lu. Vérifie ses points de coupe.');}
+          prepare(index+1);
+          if(index+2<rows.length && rows[index+2].at-rows[index].at<5)prepare(index+2);
+        }
+      };
+      const render=()=>{
+        if(generation!==this.generation)return;
+        void run();
+        const t=this.context.currentTime-base;
+        const active=rows.filter(row=>row.at<=t && t<row.at+row.length);
+        const countdown=settings.count && t<0?Math.min(settings.count,Math.ceil(-t)):0;
+        this.current=active.map(row=>({id:row.entry.id,time:row.start+t-row.at}));
+        this.onState({player,countdown,active:this.current,
+          message:countdown?'Départ dans '+countdown+' s':active.length?'Lecture en cours': t<0?'Prêt…':'Chargement de la musique…'});
+        const last=rows[rows.length-1];
+        if(t>last.at+last.length+.05 && next===rows.length && !busy)return this.stop('Lecture terminée.');
+        window.requestAnimationFrame(render);
+      };
+      this.scheduler=window.setInterval(()=>void run(),150);
+      render();
+    } catch(error){
+      if(generation===this.generation) this.stop('Lecture impossible. '+(error?.message||''));
+    }
+  }
+  schedule(rows,index,buffer,at) {
+    const row=rows[index], previous=rows[index-1];
+    const length=Math.min(row.length,buffer.duration-row.start);
+    if(length<=0)throw new Error('Intervalle vide');
+    const source=this.context.createBufferSource(), gain=this.context.createGain();
+    source.buffer=buffer;
+    const incoming=Math.min(row.incoming,length), overlap=Math.min(row.overlap,Math.max(0,length-incoming));
+    const outgoing=row.entry.transition??{};
+    const from=previous?.entry.transition??{};
+    const volume=row.entry.volume??1;
+    source.connect(gain);
+    let last=gain;
+    const filters=[];
+    const fx=outgoing.effect ? (overlap || Math.min(length,.45)) : 0;
+    if(outgoing.effect==='filter' && fx){
+      const filter=this.context.createBiquadFilter();
+      filter.type='lowpass';
+      filter.frequency.setValueAtTime(20000,at);
+      filter.frequency.setValueAtTime(20000,at+length-fx);
+      filter.frequency.exponentialRampToValueAtTime(550,at+length);
+      last=last.connect(filter);
+      filters.push(filter);
+    }
+    last.connect(this.context.destination);
+    if(outgoing.effect==='echo' && fx)this.echo(source,at+length-fx,at+length,volume);
+    if(outgoing.effect==='scratch' && fx)this.scratch(buffer,row.start+length-fx,at+length-fx,fx,volume);
+    if(incoming){
+      const level=volume*(from.inVolume??1);
+      gain.gain.setValueAtTime(from.fadeIn===false?level:0,at);
+      gain.gain.linearRampToValueAtTime(level,at+incoming);
+      gain.gain.linearRampToValueAtTime(volume,at+Math.min(length,incoming+.035));
+    }else{
+      const fade=Math.min(row.entry.fadeIn??0,Math.max(0,length-overlap));
+      gain.gain.setValueAtTime(fade?0:volume,at);
+      if(fade)gain.gain.linearRampToValueAtTime(volume,at+fade);
+    }
+    if(overlap){
+      const t=at+length-overlap;
+      gain.gain.setValueAtTime(volume,t);
+      const level=volume*(outgoing.outVolume??1);
+      const blend=Math.min(.035,overlap/4);
+      gain.gain.linearRampToValueAtTime(level,t+blend);
+      if(outgoing.fadeOut===false)gain.gain.setValueAtTime(level,at+length);
+      else gain.gain.linearRampToValueAtTime(0,at+length);
+    }else{
+      const fade=Math.min(row.entry.fadeOut??0,Math.max(0,length-incoming));
+      if(fade){
+        gain.gain.setValueAtTime(volume,at+length-fade);
+        gain.gain.linearRampToValueAtTime(0,at+length);
+      }
+    }
+    this.keep(source,()=>{gain.disconnect();filters.forEach(node=>node.disconnect());});
+    source.start(at,row.start,length);
+  }
+  echo(source, start, end, volume) {
+    const send=this.context.createGain(), delay=this.context.createDelay(), wet=this.context.createGain();
+    delay.delayTime.value=.19;
+    wet.gain.value=.38;
+    send.gain.value=0;
+    send.gain.setValueAtTime(0,start);
+    send.gain.linearRampToValueAtTime(volume,start+Math.min(.06,(end-start)/2));
+    send.gain.linearRampToValueAtTime(0,end);
+    source.connect(send).connect(delay).connect(wet).connect(this.context.destination);
+    const timeout=(end-this.context.currentTime+.25)*1000;
+    window.setTimeout(()=>{send.disconnect();delay.disconnect();wet.disconnect();},Math.max(0,timeout));
+  }
+  scratch(buffer, offset, when, duration, volume) {
+    const grain=Math.min(.12,duration/5,buffer.duration-offset);
+    if(grain<.025)return;
+    const frames=Math.floor(grain*buffer.sampleRate);
+    const reverse=this.context.createBuffer(buffer.numberOfChannels,frames,buffer.sampleRate);
+    const start=Math.floor(Math.max(0,offset)*buffer.sampleRate);
+    for(let channel=0;channel<buffer.numberOfChannels;channel++){
+      const from=buffer.getChannelData(channel), to=reverse.getChannelData(channel);
+      for(let i=0;i<frames;i++)to[i]=from[start+frames-1-i]||0;
+    }
+    for(let i=0;i<4;i++){
+      const source=this.context.createBufferSource(), gain=this.context.createGain();
+      source.buffer=i%2===0?reverse:buffer;
+      source.playbackRate.value=i%2===0?1.22:.92;
+      source.connect(gain).connect(this.context.destination);
+      const t=when+i*grain;
+      gain.gain.setValueAtTime(0,t);
+      gain.gain.linearRampToValueAtTime(.40*volume,t+.008);
+      gain.gain.linearRampToValueAtTime(0,t+grain*.80);
+      this.keep(source,()=>gain.disconnect());
+      source.start(t,i%2===0?0:offset,grain*.76);
+    }
+  }
+  async loop(player, entry, a, b, settings={}) {
+    if(!(b-a>=.05))return this.stop('Choisis deux points distincts, du premier au dernier.');
+    this.stop();
+    const generation=this.generation;
+    this.player=player;
+    try{
+      await this.context.resume();
+      const buffer=await this.buffer(entry.asset);
+      if(generation!==this.generation)return;
+      const start=clamp(a,0,buffer.duration), end=clamp(b,start,buffer.duration);
+      if(end-start<.05)return this.stop('La boucle est trop courte.');
+      const source=this.context.createBufferSource(), gain=this.context.createGain();
+      source.buffer=buffer;
+      source.loop=true;
+      source.loopStart=start;
+      source.loopEnd=end;
+      gain.gain.value=entry.volume??1;
+      source.connect(gain).connect(this.context.destination);
+      const at=this.startTime(settings.count??0,settings.audible);
+      this.keep(source,()=>gain.disconnect());
+      source.start(at,start);
+      const render=()=>{
+        if(generation!==this.generation)return;
+        const t=this.context.currentTime-at;
+        const countdown=settings.count && t<0?Math.min(settings.count,Math.ceil(-t)):0;
+        this.onState({player,countdown,active:t<0?[]:[{id:entry.id,time:start+t%(end-start)}],
+          message:countdown?'Départ dans '+countdown+' s':t<0?'Prêt…':'Boucle en cours'});
+        window.requestAnimationFrame(render);
+      };
+      render();
+    }catch{
+      if(generation===this.generation)this.stop('Ce passage n’a pas pu être lu.');
+    }
+  }
+}

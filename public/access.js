@@ -1,0 +1,198 @@
+export const uid=()=>crypto.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2);
+const core={version:1,courses:[],assets:{},comments:{}};
+export const defaultSlides=[
+  {id:'zoom',title:'Danser ensemble sur Zoom',body:'Les lundis, retrouve les danses traditionnelles françaises avec Che, on danse !',image:'',link:'',linkLabel:''},
+  {id:'cours',title:'Apprendre les pas et les figures',body:'Bourrées, gavottes et autres danses de bal. On décompose les pas, puis on les remet en musique.',image:'',link:'',linkLabel:''},
+  {id:'ressources',title:'Reprendre à ton rythme',body:'Retrouve les musiques, les partitions et les diagrammes du cours pour retravailler chez toi.',image:'',link:'',linkLabel:''}
+];
+const newTransition=()=>({overlap:0,outVolume:1,inVolume:1,fadeIn:true,fadeOut:true,effect:''});
+export const newEntry=asset=>({id:uid(),asset:asset.id,title:'',used:true,start:0,end:null,volume:1,fadeIn:0,fadeOut:0,origin:'',details:'',markers:[],resources:[],transition:newTransition()});
+export const newCourse=()=>({id:uid(),revision:0,date:new Date().toLocaleDateString('sv-SE'),title:'',note:'',flyer:'',resources:[],slides:structuredClone(defaultSlides),players:{students:[],show:[]}});
+
+export function endpoint() {
+  const raw=String(window.CHE_API||'').trim();
+  return raw ? raw.replace(/\/+$/,'') : '';
+}
+
+export function previewMode() {
+  return window.CHE_OFFLINE_DEMO===true || new URLSearchParams(location.search).get('demo')==='1';
+}
+
+const readSession=key=>{
+  try{return JSON.parse(sessionStorage.getItem(key)||'null');}
+  catch{return null;}
+};
+const writeSession=(key,value)=>{try{sessionStorage.setItem(key,JSON.stringify(value));}catch{}};
+
+export class OnlineApi {
+  constructor() { this.identity=readSession('che.identity'); }
+  async request(path,options={}) {
+    const {body,...rest}=options;
+    const headers=new Headers(options.headers||{});
+    if(this.identity?.token)headers.set('Authorization','Bearer '+this.identity.token);
+    let payload=body;
+    if(body && !(body instanceof Blob)){
+      headers.set('Content-Type','application/json');
+      payload=JSON.stringify(body);
+    }
+    if(!endpoint() && location.hostname.endsWith('.github.io'))throw new Error('Le serveur audio doit être configuré avant la connexion.');
+    const response=await fetch(endpoint()+'/api/'+path,{...rest,headers,body:payload,cache:'no-store'});
+    if(!response.ok){
+      let message='Le serveur est indisponible.';
+      try {message=(await response.json()).error||message;}catch{}
+      const error=new Error(message);
+      error.status=response.status;
+      throw error;
+    }
+    return path.startsWith('media/')?response.blob():response.json();
+  }
+  async login(role,code){
+    this.identity=await this.request('session',{method:'POST',body:{role,code}});
+    writeSession('che.identity',this.identity);
+    return this.identity;
+  }
+  logout(){this.identity=null;writeSession('che.identity',null);}
+  state(){return this.request('state');}
+  asset(id){return this.request('media/'+encodeURIComponent(id));}
+  save(course){return this.request('courses/'+course.id,{method:'PUT',body:course});}
+  comment(id,data){return this.request('courses/'+id+'/comments',{method:'POST',body:data});}
+  upload(file,kind,duration,peaks=''){
+    return this.request('assets',{method:'POST',body:file,headers:{
+      'X-Filename':encodeURIComponent(file.name),'X-Asset-Kind':kind,'X-Duration':String(duration),'X-Peaks':peaks
+    }});
+  }
+}
+
+function testSound(pitch,duration) {
+  const rate=22050,length=duration*rate,b=new ArrayBuffer(44+length*2),d=new DataView(b);
+  const stamp=(start,s)=>[...s].forEach((letter,i)=>d.setUint8(start+i,letter.charCodeAt(0)));
+  stamp(0,'RIFF');d.setUint32(4,36+length*2,true);stamp(8,'WAVE');stamp(12,'fmt ');
+  d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,rate,true);
+  d.setUint32(28,rate*2,true);d.setUint16(32,2,true);d.setUint16(34,16,true);
+  stamp(36,'data');d.setUint32(40,length*2,true);
+  const melody=[0,2,4,7,4,2,0,-5,0,4,7,9,7,4,2,0];
+  for(let i=0;i<length;i++){
+    const t=i/rate, n=Math.floor(t/.32), beat=(t%.32), hz=pitch*2**(melody[n%melody.length]/12);
+    const p=2*Math.PI*hz*beat;
+    const value=(Math.sin(p)+.33*Math.sin(2*p)+.11*Math.sin(3*p))*
+      Math.min(beat/.012,1)*Math.exp(-6*beat)*Math.min(1,(duration-t)/.1);
+    d.setInt16(44+i*2,Math.round(value*8700),true);
+  }
+  return new Blob([b],{type:'audio/wav'});
+}
+
+function demoSeed() {
+  const state=structuredClone(core);
+  const dates=[['2026-12-07','Repères et enchaînements'],['2026-11-30','Reprise des pas de base']];
+  const assets=[
+    {id:'exercice-1',kind:'audio',name:'Exercice sonore · 1.wav',mime:'audio/wav',duration:16},
+    {id:'exercice-2',kind:'audio',name:'Exercice sonore · 2.wav',mime:'audio/wav',duration:13}
+  ];
+  const music=window.CHE_SAMPLE_MP3;
+  if(music)assets.unshift({id:'peldrut',kind:'audio',name:'Peldrút · Lo quintal e Lo Peiron.mp3',mime:'audio/mpeg',duration:187.402449,peaks:window.CHE_SAMPLE_PEAKS||''});
+  assets.forEach(asset=>state.assets[asset.id]=asset);
+  dates.forEach(([date,title],index)=>{
+    const course={...newCourse(),id:'demonstration-'+index,date,title,revision:1};
+    const [a,b]=assets.slice(-2);
+    const sample=newEntry(a);
+    sample.title='Exercice sonore 1';
+    sample.markers=[{id:'start',at:2,label:'Changement de pas',note:'Exemple de note sur un repère.'},
+      {id:'end',at:8,label:'Fin de la figure',note:'Ces deux repères peuvent servir de bornes de boucle.'}];
+    const unused={...newEntry(b),title:'Exercice sonore 2',used:false};
+    course.players.students=[sample,unused];
+    if(music && index===0)course.players.students.unshift({...newEntry(assets[0]),title:'Peldrút · Lo quintal e Lo Peiron'});
+    course.players.show=[
+      {...structuredClone(sample),id:uid(),end:9,transition:{...newTransition(),overlap:2,effect:'filter',outVolume:.8}},
+      {...structuredClone(unused),id:uid(),start:2,end:11}
+    ];
+    course.note='Séance de démonstration. Les exercices sonores servent à essayer le lecteur.';
+    state.courses.push(course);
+  });
+  return state;
+}
+
+function openDemoDatabase() {
+  return new Promise((resolve,reject)=>{
+    if(!window.indexedDB)return reject(new Error('Stockage indisponible'));
+    const req=indexedDB.open('che-danse-demo',1);
+    req.onupgradeneeded=()=>req.result.createObjectStore('media');
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+  });
+}
+async function demoDatabase(op,id,blob) {
+  const db=await openDemoDatabase();
+  try{
+    return await new Promise((resolve,reject)=>{
+      const tx=db.transaction('media',op==='get'?'readonly':'readwrite');
+      const request=op==='get'?tx.objectStore('media').get(id):tx.objectStore('media').put(blob,id);
+      tx.oncomplete=()=>resolve(request.result);
+      tx.onerror=()=>reject(tx.error);
+      tx.onabort=()=>reject(tx.error);
+    });
+  }finally{db.close();}
+}
+export class DemoApi {
+  constructor() {
+    this.identity=readSession('che.demo.identity');
+    this.files=new Map();
+    try{this.data=JSON.parse(localStorage.getItem('che.demo.data'))||demoSeed();}
+    catch{this.data=demoSeed();}
+    if(window.CHE_SAMPLE_MP3&&!this.data.assets.peldrut){
+      const original=demoSeed();
+      this.data.assets.peldrut=original.assets.peldrut;
+      const course=this.data.courses.find(x=>x.id==='demonstration-0');
+      if(course)course.players.students.unshift(original.courses[0].players.students[0]);
+    }
+  }
+  persist(){try{localStorage.setItem('che.demo.data',JSON.stringify(this.data));}catch{}}
+  async login(role,code){
+    if((role==='admin'?'onlineclases':'danse-essai')!==code)throw new Error('Ce code est incorrect.');
+    this.identity={role};
+    writeSession('che.demo.identity',this.identity);
+    return this.identity;
+  }
+  logout(){this.identity=null;writeSession('che.demo.identity',null);}
+  async state(){return {...structuredClone(this.data),role:this.identity.role};}
+  async asset(id) {
+    if(id==='exercice-1')return testSound(220,16);
+    if(id==='exercice-2')return testSound(294,13);
+    if(id==='peldrut'&&window.CHE_SAMPLE_MP3){
+      const bytes=Uint8Array.from(atob(window.CHE_SAMPLE_MP3),c=>c.charCodeAt(0));
+      return new Blob([bytes],{type:'audio/mpeg'});
+    }
+    const blob=this.files.get(id)||await demoDatabase('get',id).catch(()=>null);
+    if(!blob)throw new Error('Ajoute de nouveau le fichier dans la démonstration.');
+    return blob;
+  }
+  async save(course){
+    const saved={...structuredClone(course),revision:(course.revision||0)+1};
+    const index=this.data.courses.findIndex(x=>x.id===saved.id);
+    if(index<0)this.data.courses.push(saved);
+    else this.data.courses[index]=saved;
+    this.persist();
+    return saved;
+  }
+  async upload(file,kind,duration,peaks=''){
+    const buffer=await file.arrayBuffer();
+    const sha=await crypto.subtle?.digest('SHA-256',buffer);
+    const id=sha?[...new Uint8Array(sha)].map(x=>x.toString(16).padStart(2,'0')).join(''):file.name+':'+file.size;
+    if(this.data.assets[id]&&!this.files.has(id)){
+      const stored=await demoDatabase('get',id).catch(()=>null);
+      if(stored)this.files.set(id,stored);
+    }
+    if(!this.files.has(id)){
+      this.files.set(id,file);
+      await demoDatabase('put',id,file).catch(()=>null);
+    }
+    const asset=this.data.assets[id]??={id,name:file.name,mime:file.type,kind,size:file.size,duration,peaks};
+    this.persist();
+    return asset;
+  }
+  async comment(id,data){
+    const item={id:uid(),...data,role:this.identity.role,time:new Date().toISOString()};
+    (this.data.comments[id]??=[]).push(item);
+    this.persist();
+    return item;
+  }
+}

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Les cours de danse de Che, on danse !">
+<title>Le carnet de cours · Che, on danse !</title>
+<link rel="stylesheet" href="styles.css">
+<script src="config.js"></script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="shell head-inner">
+    <a href="#" class="signature">Che, on danse !</a>
+    <div id="account" class="tools"></div>
+  </div>
+</header>
+<main class="shell">
+  <section id="login" class="gate">
+    <div><span class="kicker">Che, on danse !</span><h1>Le carnet<br>de cours</h1><p>Musiques, repères et ressources pour retrouver les danses du cours.</p></div>
+    <form id="login-form" class="paper">
+      <h2>Accéder au carnet</h2>
+      <label>Espace<select name="role"><option value="student">Élèves</option><option value="admin">Professeur</option></select></label>
+      <label>Code d’accès<input type="password" name="code" autocomplete="current-password" required></label>
+      <button class="primary">Entrer</button>
+      <p class="note" id="login-feedback" role="status"></p>
+      <p class="note" id="demo-info" hidden></p>
+    </form>
+  </section>
+  <section id="workspace" hidden></section>
+</main>
+<dialog id="modal" aria-labelledby="modal-title">
+  <div class="dialog-head"><h2 id="modal-title"></h2><button type="button" class="plain" id="close-modal">Fermer</button></div>
+  <div id="modal-body"></div>
+</dialog>
+<div id="notice" role="status" hidden></div>
+</body>
+</html>

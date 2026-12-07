@@ -1,0 +1,39 @@
+name: Publier le carnet sur GitHub Pages
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [public/**, .github/workflows/pages.yml]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Configurer le serveur audio
+        env:
+          CHE_API_URL: ${{ vars.CHE_API_URL }}
+        run: |
+          node --input-type=module <<'JS'
+          import {writeFileSync} from 'node:fs';
+          const value = process.env.CHE_API_URL || '';
+          const url = new URL(value);
+          if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash ||
+              url.pathname !== '/') throw new Error('CHE_API_URL doit contenir uniquement l’origine HTTPS de l’API.');
+          writeFileSync('public/config.js','window.CHE_API = '+JSON.stringify(url.origin)+';\n');
+          JS
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - uses: actions/deploy-pages@v4
+        id: deployment
