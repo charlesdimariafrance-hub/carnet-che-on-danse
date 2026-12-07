@@ -8,7 +8,7 @@ import {createGitHubMedia} from './lib/github-media.mjs';
 import {openStore, assets, assetPattern, idPattern, detectMime, normalizeCourse, RequestError} from './lib/data.mjs';
 
 const publicDirectory = fileURLToPath(new URL('./public/', import.meta.url));
-const staticMime = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8'};
+const staticMime = {'.webp':'image/webp','.woff2':'font/woff2','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8'};
 const digest = value => createHash('sha256').update(value).digest();
 const equal = (a,b) => a.length === b.length && timingSafeEqual(a,b);
 

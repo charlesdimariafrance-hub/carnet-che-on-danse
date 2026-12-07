@@ -305,7 +305,7 @@ function slideVideo(url,name) {
 }
 function lessonSlides(c) {
   const slides=c.slides?.length?c.slides:defaultSlides;
-  const stage=make('div');
+  const stage=make('div',{class:'slideshow-stage'});
   let index=0, timer=0, paused=false;
   const previous=button('Précédente',()=>advance(-1));
   const next=button('Suivante',()=>advance(1));
@@ -319,7 +319,10 @@ function lessonSlides(c) {
     if(document.fullscreenElement===modal)document.exitFullscreen?.();
     else modal.requestFullscreen?.().catch(handle);
   });
-  openModal('Cours de danse en ligne',make('div',{},stage,wrap(previous,count,next,automatic,fullscreen)));
+  const progress=make('progress',{class:'slideshow-progress',max:slides.length,'aria-label':'Progression du diaporama'});
+  const navigation=make('div',{class:'slideshow-navigation'},
+    wrap(previous,count,next),wrap(automatic,fullscreen));
+  openModal('Cours de danse en ligne',make('div',{class:'slideshow'},stage,progress,navigation));
   function schedule() {
     clearTimeout(timer);
     automatic.hidden=slides.length<2;
@@ -336,24 +339,30 @@ function lessonSlides(c) {
     const video=safeLink(s.video),url=safeLink(s.link);
     const image=!video&&s.image?make('img',{hidden:true,alt:s.title||'Illustration du cours'}):null;
     const media=video?make('div',{class:'slide-media'}):image;
-    if(video)media.append(button('Lire la vidéo',()=>{
-      paused=true;
-      schedule();
-      const player=slideVideo(video,name);
-      media.replaceChildren(player||link('Ouvrir la vidéo dans un nouvel onglet',video));
-      if(player?.tagName==='VIDEO')player.play().catch(()=>{});
-      else if(player)player.focus();
-    },{class:'primary'}));
+    if(video){
+      media.classList.add('slide-video-cover');
+      media.append(button('Lire la vidéo',()=>{
+        paused=true;
+        schedule();
+        const player=slideVideo(video,name);
+        media.classList.remove('slide-video-cover');
+        media.replaceChildren(player||link('Ouvrir la vidéo dans un nouvel onglet',video));
+        if(player?.tagName==='VIDEO')player.play().catch(()=>{});
+        else if(player)player.focus();
+      },{class:'primary'}));
+    }
     const slide=make('div',{class:'slide'+(media?' slide-with-media':''),
       onclick:event=>{
         if(!event.target.closest('a,button,video,iframe'))advance(1);
       }},
-      title(name,'h3'),s.body?make('p',{text:s.body}):null,media,
-      url?link(s.linkLabel||'Ouvrir le lien',url):null);
+      make('div',{class:'slide-copy'},title(name,'h3'),s.body?make('p',{text:s.body}):null,
+        url?link(s.linkLabel||'Ouvrir le lien',url):null),
+      media);
     stage.replaceChildren(slide);
     previous.disabled=index===0;
     next.disabled=index===slides.length-1;
     count.textContent=(index+1)+' / '+slides.length;
+    progress.value=index+1;
     if(image)api.asset(s.image).then(blob=>{
       if(image.isConnected){image.src=objectURL(blob,modalURLs);image.hidden=false;}
     }).catch(()=>{});
@@ -379,6 +388,7 @@ function render() {
   statusFields=new Map();
   clearURLs(pageURLs);
   const lobby=$('#login'), workspace=$('#workspace'), account=$('#account');
+  document.body.classList.toggle('signed-out',!api.identity);
   lobby.hidden=Boolean(api.identity);
   workspace.hidden=!api.identity;
   account.replaceChildren();
@@ -389,7 +399,7 @@ function render() {
   const nav=make('nav',{'aria-label':'Liste des cours'},[...state.courses]
     .sort((a,b)=>b.date.localeCompare(a.date)).map(c=>{
       const b=button('',()=>choose(c.id),{'aria-current':String(c.id===selected&&!draft)});
-      b.append(make('span',{text:c.title}),make('span',{class:'date',text:formatDate(c.date)}));
+      b.append(make('span',{class:'date',text:formatDate(c.date)}),make('span',{class:'course-nav-title',text:c.title}));
       return b;
     }));
   const sidebar=make('aside',{class:'sidebar'},title('Les cours'),nav,isAdmin()?button('Nouveau cours',openNew,{class:'primary'}):null);
@@ -397,7 +407,7 @@ function render() {
   const c=course();
   if(c){
     main.append(...(draft?renderEditCourse(c):renderCourse(c)).filter(Boolean));
-  }else main.append(make('div',{class:'paper'},title('Carnet de cours'),quiet('Aucun cours enregistré pour le moment.'),
+  }else main.append(make('div',{class:'paper empty-carnet'},title('Carnet de cours','h1'),quiet('Aucun cours enregistré pour le moment.'),
     isAdmin()?button('Créer un cours',openNew,{class:'primary'}):null));
   workspace.append(make('div',{class:'layout'},sidebar,main));
   cancelAnimationFrame(paintFrame);
