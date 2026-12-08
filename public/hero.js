@@ -4,13 +4,13 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const connection = navigator.connection;
 const directory = 'accueil/selection/';
 const frames = [
-  { video: 'wa0017', position: 'center 44%' },
+  { video: 'rigodon', position: '58% 49%' },
   { image: 'danseurs', position: '72% 53%', pan: 'vertical' },
   { video: '164003', position: '38% 26%' },
   { image: 'musiciens', position: '66% 28%', pan: 'vertical' },
   { video: '170110', position: '62% 51%' },
   { image: 'france', fullMap: true },
-  { video: 'menez-meur', position: '57% 48%' },
+  { video: 'basaltiques', position: '58% 46%' },
   { image: 'musicien', position: '60% 23%', pan: 'horizontal' },
   { image: 'pont-aven', position: '53% 61%', pan: 'vertical' },
   { image: 'bal', position: '55% 39%', pan: 'vertical' },
