@@ -8,7 +8,6 @@ const frames = [
   { image: 'danseurs', position: '72% 53%', pan: 'vertical' },
   { video: '164003', position: '38% 26%' },
   { image: 'musiciens', position: '66% 28%', pan: 'vertical' },
-  { video: '170110', position: '62% 51%' },
   { image: 'france', fullMap: true },
   { video: 'basaltiques', position: '58% 46%' },
   { image: 'musicien', position: '60% 23%', pan: 'horizontal' },
