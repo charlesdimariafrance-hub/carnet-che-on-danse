@@ -305,7 +305,14 @@ function slideVideo(url,name) {
   return null;
 }
 function lessonSlides(c) {
-  const slides=c.slides?.length?c.slides:defaultSlides;
+  const courseSlides=c.slides?.length?c.slides:defaultSlides;
+  const atelierVideo=new URL('./presentation/atelier.mp4',import.meta.url).href;
+  const atelierSlide={
+    title:'Les pas en atelier',
+    body:'Observe les appuis et les déplacements pendant la démonstration.',
+    video:atelierVideo,
+  };
+  const slides=[courseSlides[0],atelierSlide,...courseSlides.slice(1)];
   const stage=make('div',{class:'slideshow-stage'});
   let index=0, timer=0, paused=false;
   const previous=button('Précédente',()=>advance(-1));
@@ -345,7 +352,9 @@ function lessonSlides(c) {
       media.append(button('Lire la vidéo',()=>{
         paused=true;
         schedule();
-        const player=slideVideo(video,name);
+        const player=s===atelierSlide
+          ?make('video',{class:'atelier-video',src:atelierVideo,controls:true,preload:'none',playsInline:true,'aria-label':'Vidéo · '+name})
+          :slideVideo(video,name);
         media.classList.remove('slide-video-cover');
         media.replaceChildren(player||link('Ouvrir la vidéo dans un nouvel onglet',video));
         if(player?.tagName==='VIDEO')player.play().catch(()=>{});
