@@ -193,6 +193,28 @@ button:hover, .button:hover { background: #eee3d9; }
   transition: opacity .65s ease;
 }
 .gate-image.gate-current { opacity: 1; }
+.gate-media .gate-video { object-fit: contain; object-position: 67% center; }
+.gate-media .gate-contained { object-fit: contain; object-position: 65% center; inset: 5%; width: 90%; height: 90%; }
+.gate-pan-vertical.gate-current { animation: gate-pan-vertical 4.6s linear both; }
+.gate-contained.gate-pan-vertical.gate-current { animation-name: gate-pan-contained; }
+.gate-pan-horizontal.gate-current { animation: gate-pan-horizontal 4.6s linear both; }
+.gate-still .gate-current { animation-play-state: paused; }
+@keyframes gate-pan-vertical {
+  from { transform: scale(1.08) translateY(-3%); }
+  to { transform: scale(1.08) translateY(3%); }
+}
+@keyframes gate-pan-contained {
+  from { transform: translateY(-3%); }
+  to { transform: translateY(3%); }
+}
+@keyframes gate-pan-horizontal {
+  from { transform: translateX(-4%); }
+  to { transform: translateX(4%); }
+}
+@media (max-width: 680px) {
+  .gate-media .gate-video, .gate-media .gate-contained { object-position: center; }
+}
+
 .gate-motion {
   position: absolute;
   right: clamp(1rem, 4.8vw, 4.5rem);
