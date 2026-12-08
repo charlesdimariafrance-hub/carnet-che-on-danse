@@ -193,26 +193,37 @@ button:hover, .button:hover { background: #eee3d9; }
   transition: opacity .65s ease;
 }
 .gate-image.gate-current { opacity: 1; }
-.gate-media .gate-video { object-fit: contain; object-position: 67% center; }
-.gate-media .gate-contained { object-fit: contain; object-position: 65% center; inset: 5%; width: 90%; height: 90%; }
+.gate-map {
+  overflow: hidden;
+  isolation: isolate;
+  background: #8d8169;
+}
+.gate-map::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--gate-map-image) center / cover;
+  transform: scale(1.2);
+  filter: blur(55px) saturate(.8);
+}
+.gate-map img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 .gate-pan-vertical.gate-current { animation: gate-pan-vertical 4.6s linear both; }
-.gate-contained.gate-pan-vertical.gate-current { animation-name: gate-pan-contained; }
 .gate-pan-horizontal.gate-current { animation: gate-pan-horizontal 4.6s linear both; }
 .gate-still .gate-current { animation-play-state: paused; }
 @keyframes gate-pan-vertical {
-  from { transform: scale(1.08) translateY(-3%); }
-  to { transform: scale(1.08) translateY(3%); }
-}
-@keyframes gate-pan-contained {
-  from { transform: translateY(-3%); }
-  to { transform: translateY(3%); }
+  from { transform: scale(1.07) translateY(-2%); }
+  to { transform: scale(1.07) translateY(2%); }
 }
 @keyframes gate-pan-horizontal {
-  from { transform: translateX(-4%); }
-  to { transform: translateX(4%); }
-}
-@media (max-width: 680px) {
-  .gate-media .gate-video, .gate-media .gate-contained { object-position: center; }
+  from { transform: scale(1.07) translateX(-2%); }
+  to { transform: scale(1.07) translateX(2%); }
 }
 
 .gate-motion {
@@ -241,18 +252,20 @@ button:hover, .button:hover { background: #eee3d9; }
 }
 @media (prefers-reduced-motion: reduce) {
   .gate-image { transition: none; }
+  .gate-image.gate-current { animation: none; }
 }
 .gate-hero::before {
   content: "";
   z-index: -1;
-  background: linear-gradient(0deg, #160e0ce8, #21120d38 75%),
-    linear-gradient(90deg, #160e0c9e, transparent 75%);
+  background: linear-gradient(0deg, #160e0c9e, transparent 52%),
+    linear-gradient(90deg, #160e0cb3, #160e0c60 37%, transparent 70%);
 }
 .gate-intro {
   width: 100%;
   margin: 0 auto;
   padding-top: 2rem;
   padding-bottom: clamp(5.25rem, 12dvh, 8rem);
+  text-shadow: 0 2px 16px #160e0ce0;
 }
 .gate-intro .kicker { color: #fff3e6; font-size: .72rem; letter-spacing: .22em; }
 .gate-intro h1 {

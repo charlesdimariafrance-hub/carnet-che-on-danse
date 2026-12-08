@@ -4,19 +4,19 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const connection = navigator.connection;
 const directory = 'accueil/selection/';
 const frames = [
-  { video: 'wa0017' },
-  { image: 'danseurs', pan: 'vertical' },
-  { video: '164003' },
-  { image: 'musiciens', pan: 'vertical' },
-  { video: '170110' },
-  { image: 'france', pan: 'vertical', contain: true },
-  { video: 'menez-meur' },
-  { image: 'musicien', pan: 'horizontal', contain: true },
-  { image: 'pont-aven', pan: 'vertical' },
-  { image: 'bal', pan: 'vertical' },
-  { image: 'costumes', pan: 'vertical' },
-  { image: 'boucher', pan: 'vertical' },
-  { image: 'le-pouldu', pan: 'horizontal', contain: true },
+  { video: 'wa0017', position: 'center 44%' },
+  { image: 'danseurs', position: '72% 53%', pan: 'vertical' },
+  { video: '164003', position: '38% 26%' },
+  { image: 'musiciens', position: '66% 28%', pan: 'vertical' },
+  { video: '170110', position: '62% 51%' },
+  { image: 'france', fullMap: true },
+  { video: 'menez-meur', position: '57% 48%' },
+  { image: 'musicien', position: '60% 23%', pan: 'horizontal' },
+  { image: 'pont-aven', position: '53% 61%', pan: 'vertical' },
+  { image: 'bal', position: '55% 39%', pan: 'vertical' },
+  { image: 'costumes', position: '50% 53%', pan: 'vertical' },
+  { image: 'boucher', position: '64% 59%', pan: 'vertical' },
+  { image: 'le-pouldu', position: '44% 76%', pan: 'horizontal' },
 ];
 const stillDuration = 4600;
 const fadeDuration = 680;
@@ -42,7 +42,6 @@ function show(layer) {
   if (layer.parentElement !== media) media.append(layer);
   layer.getBoundingClientRect();
   layer.classList.add('gate-current');
-  previous.classList.remove('gate-current');
   window.setTimeout(() => {
     if (previous instanceof HTMLVideoElement) previous.pause();
     previous.remove();
@@ -54,15 +53,15 @@ async function advance() {
   loading = true;
   const frame = frames[nextIndex];
   nextIndex = (nextIndex + 1) % frames.length;
-  const layer = frame.video ? document.createElement('video') : new Image();
+  const layer = document.createElement(frame.video ? 'video' : frame.fullMap ? 'div' : 'img');
   layer.className = 'gate-image';
+  if (frame.position) layer.style.setProperty('--gate-position', frame.position);
   let displayed = false;
   try {
     if (frame.video) {
       layer.muted = true;
       layer.playsInline = true;
       layer.preload = 'none';
-      layer.classList.add('gate-video');
       layer.addEventListener('ended', () => {
         if (current === layer) schedule(0);
       }, { once: true });
@@ -73,11 +72,16 @@ async function advance() {
       media.append(layer);
       await layer.play();
     } else {
-      layer.alt = '';
-      layer.classList.add('gate-pan-' + frame.pan);
-      if (frame.contain) layer.classList.add('gate-contained');
-      layer.src = directory + frame.image + '.webp';
-      await layer.decode();
+      const image = frame.fullMap ? new Image() : layer;
+      image.alt = '';
+      image.src = directory + frame.image + '.webp';
+      await image.decode();
+      if (frame.fullMap) {
+        layer.classList.add('gate-map');
+        layer.style.setProperty('--gate-map-image', `url("${image.src}")`);
+        layer.append(image);
+      }
+      if (frame.pan) layer.classList.add('gate-pan-' + frame.pan);
     }
     if (running()) {
       show(layer);
