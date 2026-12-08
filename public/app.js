@@ -304,6 +304,18 @@ function slideVideo(url,name) {
   }
   return null;
 }
+function showZoomReel() {
+  const video=make('video',{
+    class:'zoom-reel',
+    src:'presentation/cours-zoom.mp4',
+    autoplay:true,
+    controls:true,
+    playsInline:true,
+    'aria-label':'Présentation des cours de danse sur Zoom',
+  });
+  openModal('Cours de danse en ligne sur Zoom',video);
+}
+
 function lessonSlides(c) {
   const courseSlides=c.slides?.length?c.slides:defaultSlides;
   const atelierVideo=new URL('./presentation/atelier.mp4',import.meta.url).href;
@@ -433,7 +445,7 @@ function renderCourse(c) {
   }
   const header=make('header',{class:'course-head'},make('div',{class:'header-row'},
     make('div',{},make('div',{class:'kicker',text:formatDate(c.date)}),title(c.title,'h1'),
-      wrap(button('Présenter les cours en ligne',()=>lessonSlides(c)),isAdmin()?button('Modifier le cours',startEdit,{class:'primary'}):null)),flyer));
+      wrap(button('Présenter les cours en ligne',showZoomReel),isAdmin()?button('Modifier le cours',startEdit,{class:'primary'}):null)),flyer));
   return [header,renderPlayer('students',c.players.students),renderResources(c.resources),
     c.note?make('section',{class:'paper section-gap'},title('Notes du cours'),make('p',{class:'session-note',text:c.note})):null,
     renderComments(c),renderPlayer('show',c.players.show)];

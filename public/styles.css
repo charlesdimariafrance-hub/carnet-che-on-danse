@@ -365,6 +365,15 @@ button:hover, .button:hover { background: #eee3d9; }
 
 dialog { border-radius: var(--radius); box-shadow: 0 24px 70px #2e201d38; }
 dialog::backdrop { background: #201717aa; }
+dialog:has(.zoom-reel) { width: min(31rem, calc(100% - 1rem)); }
+.zoom-reel {
+  display: block;
+  width: min(100%, 42dvh);
+  aspect-ratio: 9 / 16;
+  margin-inline: auto;
+  border-radius: var(--radius);
+  background: #251919;
+}
 dialog:has(.slideshow) { width: min(1100px, calc(100% - 1.25rem)); max-height: 94dvh; }
 dialog:fullscreen { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; }
 dialog .slide {
