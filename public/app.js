@@ -312,7 +312,18 @@ function showZoomReel() {
     playsInline:true,
     'aria-label':'Présentation des cours de danse sur Zoom',
   });
-  openModal('Cours de danse en ligne sur Zoom',video);
+  const heading='Danser ensemble sur Zoom';
+  const message=encodeURIComponent('Hola, Charles. Quisiera consultar por las clases de danza por Zoom.');
+  const contact=link('Écrire à Charles sur WhatsApp','https://wa.me/5491127723816?text='+message);
+  contact.classList.add('primary');
+  const coursePage=link('Voir les cours en ligne','https://cheondanse.com/online');
+  const details=make('div',{class:'zoom-copy'},
+    make('p',{class:'zoom-schedule',text:'Les lundis en direct'}),
+    make('h3',{class:'zoom-title',text:heading,'aria-hidden':'true'}),
+    make('p',{text:'Apprends les danses traditionnelles françaises, étape par étape.'}),
+    make('div',{class:'zoom-actions'},contact,coursePage));
+  openModal(heading,make('div',{class:'zoom-presentation'},
+    make('div',{class:'zoom-screen'},video),details));
   video.play().catch(()=>{});
 }
 

@@ -365,14 +365,79 @@ button:hover, .button:hover { background: #eee3d9; }
 
 dialog { border-radius: var(--radius); box-shadow: 0 24px 70px #2e201d38; }
 dialog::backdrop { background: #201717aa; }
-dialog:has(.zoom-reel) { width: min(31rem, calc(100% - 1rem)); }
+dialog:has(.zoom-presentation) {
+  width: min(53rem, calc(100% - 1.25rem));
+  padding: 0;
+  border-radius: 16px;
+}
+dialog:has(.zoom-presentation) .dialog-head {
+  position: absolute;
+  right: .75rem;
+  top: .75rem;
+  z-index: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+dialog:has(.zoom-presentation) #modal-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+dialog:has(.zoom-presentation) #close-modal {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  min-height: 44px;
+}
+.zoom-presentation {
+  display: grid;
+  grid-template-columns: minmax(0, .95fr) minmax(0, 1fr);
+  background: var(--paper);
+}
+.zoom-screen {
+  display: grid;
+  place-items: center;
+  padding: clamp(.75rem, 2vw, 1.5rem);
+  background: #241b19;
+}
 .zoom-reel {
   display: block;
-  width: min(100%, 42dvh);
+  width: min(100%, 40dvh);
   aspect-ratio: 9 / 16;
-  margin-inline: auto;
-  border-radius: var(--radius);
-  background: #251919;
+  border-radius: 8px;
+  background: #1a1413;
+}
+.zoom-copy {
+  align-self: center;
+  padding: clamp(3.75rem, 6vw, 5rem) clamp(1.4rem, 5vw, 3.25rem) 2.75rem;
+}
+.zoom-copy p { max-width: 29ch; margin: 0 0 1rem; }
+.zoom-copy .zoom-schedule {
+  color: var(--wine-dark);
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.zoom-copy .zoom-title {
+  margin: 0 0 1.15rem;
+  font-family: var(--display);
+  font-size: clamp(2.1rem, 5.4vw, 3.75rem);
+  font-weight: 600;
+  line-height: 1;
+}
+.zoom-actions { display: grid; gap: .65rem; margin-top: 1.4rem; }
+.zoom-actions .button { justify-content: center; min-height: 44px; }
+@media (max-width: 640px) {
+  .zoom-presentation { grid-template-columns: minmax(0, 1fr); }
+  .zoom-screen { padding-top: 3.4rem; }
+  .zoom-reel { width: min(100%, 28dvh); }
+  .zoom-copy { padding: 1.35rem 1.15rem 1.5rem; }
+  .zoom-copy .zoom-title { margin-bottom: .6rem; }
 }
 dialog:has(.slideshow) { width: min(1100px, calc(100% - 1.25rem)); max-height: 94dvh; }
 dialog:fullscreen { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; }
