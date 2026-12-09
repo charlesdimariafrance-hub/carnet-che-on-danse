@@ -316,7 +316,7 @@ function showZoomReel() {
   const message=encodeURIComponent('Hola, Charles. Quisiera consultar por las clases de danza por Zoom.');
   const contact=link('Écrire à Charles sur WhatsApp','https://wa.me/5491127723816?text='+message);
   contact.classList.add('primary');
-  const coursePage=link('Réserver en ligne','https://cheondanse.com/online');
+  const coursePage=link('Réserver mes cours en ligne','https://cheondanse.com/online');
   coursePage.classList.add('zoom-booking');
   coursePage.append(make('span',{class:'zoom-booking-address',text:'cheondanse.com/online'}));
   const details=make('div',{class:'zoom-copy'},
