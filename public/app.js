@@ -316,7 +316,9 @@ function showZoomReel() {
   const message=encodeURIComponent('Hola, Charles. Quisiera consultar por las clases de danza por Zoom.');
   const contact=link('Écrire à Charles sur WhatsApp','https://wa.me/5491127723816?text='+message);
   contact.classList.add('primary');
-  const coursePage=link('Voir les cours en ligne','https://cheondanse.com/online');
+  const coursePage=link('Réserver en ligne','https://cheondanse.com/online');
+  coursePage.classList.add('zoom-booking');
+  coursePage.append(make('span',{class:'zoom-booking-address',text:'cheondanse.com/online'}));
   const details=make('div',{class:'zoom-copy'},
     make('p',{class:'zoom-schedule',text:'Les lundis en direct'}),
     make('h3',{class:'zoom-title',text:heading,'aria-hidden':'true'}),
@@ -456,7 +458,7 @@ function renderCourse(c) {
   }
   const header=make('header',{class:'course-head'},make('div',{class:'header-row'},
     make('div',{},make('div',{class:'kicker',text:formatDate(c.date)}),title(c.title,'h1'),
-      wrap(button('Présenter les cours en ligne',showZoomReel),isAdmin()?button('Modifier le cours',startEdit,{class:'primary'}):null)),flyer));
+      wrap(button('Présenter les cours en ligne',showZoomReel,{class:'primary zoom-trigger'}),isAdmin()?button('Modifier le cours',startEdit,{class:'primary'}):null)),flyer));
   return [header,renderPlayer('students',c.players.students),renderResources(c.resources),
     c.note?make('section',{class:'paper section-gap'},title('Notes du cours'),make('p',{class:'session-note',text:c.note})):null,
     renderComments(c),renderPlayer('show',c.players.show)];
