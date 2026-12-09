@@ -307,7 +307,7 @@ function slideVideo(url,name) {
 function showZoomReel() {
   const video=make('video',{
     class:'zoom-reel',
-    src:'presentation/cours-zoom.mp4?v=nouvelle-ouverture',
+    src:'presentation/cours-zoom.mp4?v=depart-ajuste',
     controls:true,
     playsInline:true,
     'aria-label':'Présentation des cours de danse sur Zoom',
