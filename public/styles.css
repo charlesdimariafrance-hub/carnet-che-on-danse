@@ -276,7 +276,16 @@ button:hover, .button:hover { background: var(--sky-soft); }
   padding-bottom: clamp(5.25rem, 12dvh, 8rem);
   text-shadow: 0 2px 16px #18233ae0;
 }
-.gate-intro .kicker { color: var(--sky); font-size: .72rem; letter-spacing: .22em; }
+.gate-intro .kicker {
+  color: var(--paper);
+  font-size: .72rem;
+  letter-spacing: .22em;
+  text-shadow: 0 1px 4px var(--ink), 0 1px 9px var(--ink);
+}
+.gate-intro .gate-kicker-dark {
+  color: var(--ink);
+  text-shadow: 0 1px 4px var(--paper), 0 1px 9px var(--paper);
+}
 .gate-intro h1 {
   margin: 1.1rem 0;
   line-height: .84;

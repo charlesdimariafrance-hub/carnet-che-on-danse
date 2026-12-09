@@ -1,4 +1,11 @@
 const media = document.querySelector('.gate-media');
+const kicker = document.querySelector('.gate-intro .kicker');
+const sample = document.createElement('canvas');
+sample.width = 24;
+sample.height = 5;
+const sampler = sample.getContext('2d', { willReadFrequently: true });
+const kickerText = document.createRange();
+kickerText.selectNodeContents(kicker);
 const motionButton = document.querySelector('.gate-motion');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const connection = navigator.connection;
@@ -23,12 +30,59 @@ const fadeDuration = 680;
 let current = media.firstElementChild;
 let nextIndex = 0;
 let timer;
+let contrastTimer;
 let loading = false;
 let visible = false;
 let manual;
 
 const wantsMotion = () => manual ?? (!reducedMotion.matches && !connection?.saveData);
 const running = () => wantsMotion() && visible && !document.hidden;
+
+function refreshKicker() {
+  if (!sampler || document.hidden || !kicker.getClientRects().length) return;
+  const source = current.querySelector('img') || current;
+  const width = source.videoWidth || source.naturalWidth;
+  const height = source.videoHeight || source.naturalHeight;
+  if (!width || !height) return;
+  const box = source.getBoundingClientRect();
+  const caption = kickerText.getBoundingClientRect();
+  const hero = media.getBoundingClientRect();
+  if (!box.width || !box.height || !caption.width || !caption.height || !hero.width) return;
+  const style = getComputedStyle(source);
+  const fit = style.objectFit === 'contain' ? Math.min : Math.max;
+  const scale = fit(box.width / width, box.height / height);
+  const [x, y] = style.objectPosition.split(' ').map(value => (parseFloat(value) || 0) / 100);
+  const left = box.left + (box.width - width * scale) * x;
+  const top = box.top + (box.height - height * scale) * y;
+  const matte = [24, 35, 58];
+  try {
+    sampler.fillStyle = '#18233A';
+    sampler.fillRect(0, 0, sample.width, sample.height);
+    sampler.drawImage(source, (caption.left - left) / scale, (caption.top - top) / scale,
+      caption.width / scale, caption.height / scale, 0, 0, sample.width, sample.height);
+    const { data } = sampler.getImageData(0, 0, sample.width, sample.height);
+    let light = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const column = (i / 4) % sample.width;
+      const row = Math.floor(i / 4 / sample.width);
+      const dx = (caption.left + (column + .5) * caption.width / sample.width - hero.left) / hero.width;
+      const dy = (caption.top + (row + .5) * caption.height / sample.height - hero.top) / hero.height;
+      // Match the left and bottom gradients in the hero overlay.
+      const side = dx < .37 ? (179 + (96 - 179) * dx / .37) / 255 : 96 / 255 * Math.max(0, (.7 - dx) / .33);
+      const bottom = 158 / 255 * Math.max(0, (dy - .48) / .52);
+      const shade = 1 - (1 - side) * (1 - bottom);
+      const [r, g, b] = matte.map((base, channel) => {
+        const value = (data[i + channel] * (1 - shade) + base * shade) / 255;
+        return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
+      });
+      if (.2126 * r + .7152 * g + .0722 * b > .22) light++;
+    }
+    const threshold = kicker.classList.contains('gate-kicker-dark') ? .72 : .82;
+    kicker.classList.toggle('gate-kicker-dark', light >= sample.width * sample.height * threshold);
+  } catch {
+    kicker.classList.remove('gate-kicker-dark');
+  }
+}
 
 function schedule(delay = stillDuration) {
   clearTimeout(timer);
@@ -44,6 +98,7 @@ function show(layer) {
   window.setTimeout(() => {
     if (previous instanceof HTMLVideoElement) previous.pause();
     previous.remove();
+    if (current === layer) refreshKicker();
   }, fadeDuration);
 }
 
@@ -105,10 +160,13 @@ function sync() {
   motionButton.classList.toggle('gate-paused', !enabled);
   media.classList.toggle('gate-still', !running());
   clearTimeout(timer);
+  clearInterval(contrastTimer);
+  refreshKicker();
   if (!running()) {
     media.querySelectorAll('video').forEach(video => video.pause());
     return;
   }
+  contrastTimer = window.setInterval(refreshKicker, 500);
   if (loading) return;
   if (current instanceof HTMLVideoElement && !current.ended) {
     current.play().catch(() => schedule(0));
@@ -117,6 +175,8 @@ function sync() {
   }
 }
 
+current.addEventListener('load', refreshKicker, { once: true });
+window.addEventListener('resize', refreshKicker);
 motionButton.hidden = false;
 motionButton.addEventListener('click', () => {
   manual = !wantsMotion();
