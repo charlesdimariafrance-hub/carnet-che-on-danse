@@ -2,6 +2,7 @@ import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './aud
 import {OnlineApi, DemoApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js';
 
 import { mapOrigin } from './map-origin.js';
+import { mountHero } from './hero.js?v=connexion-directe';
 
 const $=(selector,root=document)=>root.querySelector(selector);
 const demo=previewMode(), api=demo?new DemoApi():new OnlineApi();
@@ -11,7 +12,8 @@ const kinds={video:'Vidéo',image:'Image ou costume',pdf:'PDF ou livre',link:'Li
 const toolsText={scratch:'Scratch',echo:'Écho court',filter:'Filtre passe-bas'};
 const notifyNode=$('#notice');
 let state={assets:{},courses:[],comments:{}}, selected='', draft=null, noticeTimer=0, busy=false;
-let cleanupMap=null;
+let cleanupMap=null, stopCourseBackdrop=null;
+let courseTracks=new Map(), lastPlayback;
 let stopSlideshow=null;
 let openedSlide=null, modalURLs=new Set(), pageURLs=new Set(), paintFrame=0;
 let controls=new Map(), statusFields=new Map();
@@ -419,6 +421,9 @@ modal.addEventListener('keydown',event=>{
 });
 
 function render() {
+  stopCourseBackdrop?.();
+  stopCourseBackdrop=null;
+  courseTracks=new Map();
   controls=new Map();
   statusFields=new Map();
   clearURLs(pageURLs);
@@ -445,6 +450,9 @@ function render() {
   }else main.append(make('div',{class:'paper empty-carnet'},title('Carnet de cours','h1'),quiet('Aucun cours enregistré pour le moment.'),
     isAdmin()?button('Créer un cours',openNew,{class:'primary'}):null));
   workspace.append(make('div',{class:'layout'},sidebar,main));
+  const banner=$('.course-banner',main);
+  if(banner)stopCourseBackdrop=mountHero(banner);
+  if(lastPlayback)showPlaying(lastPlayback);
   cancelAnimationFrame(paintFrame);
   paintFrame=requestAnimationFrame(()=>{for(const u of controls.values())paint(u);});
 }
@@ -456,9 +464,26 @@ function renderCourse(c) {
     flyer.append(img);
     api.asset(c.flyer).then(blob=>{if(img.isConnected)img.src=objectURL(blob,pageURLs);}).catch(()=>{});
   }
-  const header=make('header',{class:'course-head'},make('div',{class:'header-row'},
+  const dances=c.players.students.map((entry,index)=>{
+    if(entry.used===false)return null;
+    const number=String(index+1).padStart(2,'0');
+    const jump=button('',()=>{
+      const target=controls.get(entry.id)?.card;
+      target?.scrollIntoView({block:'start'});
+      target?.focus({preventScroll:true});
+    },{class:'course-track-link'});
+    jump.append(make('span',{class:'course-track-number',text:number}),make('span',{class:'course-track-name',text:itemTitle(entry)}));
+    courseTracks.set(entry.id,jump);
+    return make('li',{},jump);
+  }).filter(Boolean);
+  const itinerary=dances.length?make('div',{class:'course-itinerary'},title('Danses du cours','h2'),
+    make('ol',{},dances)):null;
+  const background=make('div',{class:'gate-media','aria-hidden':'true'},
+    make('img',{class:'gate-image gate-current',src:'accueil/danse.webp',alt:'',width:768,height:432}));
+  const header=make('header',{class:'course-head course-banner'},background,make('div',{class:'course-banner-content'},make('div',{class:'header-row'},
     make('div',{},make('div',{class:'kicker',text:formatDate(c.date)}),title(c.title,'h1'),
-      wrap(button('Infos sur les cours en ligne',showZoomReel,{class:'primary zoom-trigger'}),isAdmin()?button('Modifier le cours',startEdit,{class:'primary'}):null)),flyer));
+      wrap(button('Infos sur les cours en ligne',showZoomReel,{class:'primary zoom-trigger'}),isAdmin()?button('Modifier le cours',startEdit,{class:'primary'}):null)),flyer),itinerary),
+    make('button',{type:'button',class:'gate-motion',hidden:true,'aria-label':'Mettre le fond animé en pause'}));
   return [header,renderPlayer('students',c.players.students),renderResources(c.resources),
     c.note?make('section',{class:'paper section-gap'},title('Notes du cours'),make('p',{class:'session-note',text:c.note})):null,
     renderComments(c),renderPlayer('show',c.players.show)];
@@ -551,12 +576,18 @@ function updateCursor(u,timePosition) {
   u.time.textContent=clock(timePosition)+' / '+clock(duration);
 }
 function showPlaying(event) {
+  lastPlayback=event;
   for(const [key,output] of statusFields){
     const text=event.player===key?event.message:event.player?'':event.message||'';
     if(output.textContent!==text)output.textContent=text;
     output.dataset.count=String(Boolean(event.countdown&&event.player===key));
   }
   const active=new Map((event.active||[]).map(row=>[row.id,row.time]));
+  for(const [id,jump] of courseTracks){
+    const isCurrent=event.player==='students'&&active.has(id);
+    if(isCurrent)jump.setAttribute('aria-current','true');
+    else if(jump.hasAttribute('aria-current'))jump.removeAttribute('aria-current');
+  }
   for(const u of controls.values()){
     const now=active.get(u.entry.id);
     const isCurrent=now!==undefined&&u.key===event.player;
@@ -610,7 +641,7 @@ function renderTrack(key,list,item,index,editing) {
     'aria-valuemin':'0','aria-valuemax':String(duration)});
   const time=make('span',{class:'track-time'});
   const line=make('div',{class:'playline'});
-  const card=make('article',{class:'track'});
+  const card=make('article',{class:'track',tabIndex:-1});
   const ui={canvas,time,line,card,entry:item,key,wasPlaying:false};
   controls.set(item.id,ui);
   const waveform=button('Afficher la forme d’onde',async()=>{
@@ -977,6 +1008,8 @@ async function uploadAsset(file,kind) {
   return asset;
 }
 
+mountHero($('.gate-hero'));
+$('#public-zoom').addEventListener('click',showZoomReel);
 const loginForm=$('#login-form');
 if (window.CHE_WAITING_FOR_SERVER === true && !demo) {
   loginForm.hidden = true;

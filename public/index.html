@@ -7,17 +7,19 @@
 <title>Le carnet de cours · Che, on danse !</title>
 <link rel="preload" href="cormorant.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="leaflet.css">
-<link rel="stylesheet" href="styles.css?v=contraste-accueil">
+<link rel="stylesheet" href="styles.css?v=connexion-directe">
 <script src="config.js"></script>
 <script src="leaflet.js"></script>
-<script type="module" src="app.js?v=palette-che-on-danse"></script>
-<script type="module" src="hero.js?v=contraste-accueil"></script>
+<script type="module" src="app.js?v=connexion-directe"></script>
 </head>
 <body class="signed-out">
 <header class="site-header">
   <div class="shell head-inner">
-    <a href="#" class="signature">Che, on danse !</a>
-    <a class="public-access" href="#acces">Connexion</a>
+    <a href="https://www.cheondanse.com/" class="signature">Che, on danse !</a>
+    <nav class="public-access tools" aria-label="Che, on danse !">
+      <button class="primary zoom-trigger" type="button" id="public-zoom">Infos sur les cours en ligne</button>
+      <a class="button" href="https://wa.me/5491127723816" target="_blank" rel="noopener noreferrer">WhatsApp de Charles</a>
+    </nav>
     <div id="account" class="tools"></div>
   </div>
 </header>
@@ -31,28 +33,22 @@
         <p class="kicker">Danses traditionnelles françaises</p>
         <h1>Le carnet<br><em>de cours</em></h1>
         <p>Retrouve les musiques, les pas et les ressources de chaque cours.</p>
-        <a class="button primary gate-cta" href="#acces">Ouvrir le carnet <span aria-hidden="true">→</span></a>
+        <section id="acces" class="gate-access" aria-label="Accéder au carnet">
+          <form id="login-form" class="paper">
+            <label>Espace<select name="role"><option value="student">Élèves</option><option value="admin">Professeur</option></select></label>
+            <label>Code d’accès<input type="password" name="code" autocomplete="current-password" required></label>
+            <button class="primary">Entrer</button>
+            <p class="note" id="login-feedback" role="status"></p>
+            <p class="note" id="demo-info" hidden></p>
+          </form>
+          <aside id="server-pending" class="paper" hidden>
+            <h2>Ouverture prochaine</h2>
+            <p>Le carnet est en cours de mise en ligne. L’accès par code sera disponible une fois le serveur connecté.</p>
+          </aside>
+        </section>
       </div>
-      <a class="gate-scroll" href="#acces" aria-label="Descendre à la connexion"><span aria-hidden="true">↓</span></a>
       <button type="button" class="gate-motion" aria-label="Mettre le fond animé en pause" hidden></button>
     </div>
-    <section id="acces" class="shell gate-access" aria-labelledby="access-title" tabindex="-1">
-      <div class="access-intro">
-        <h2 id="access-title">Accéder au carnet</h2>
-        <p>Choisis ton espace et saisis le code d’accès.</p>
-      </div>
-      <form id="login-form" class="paper">
-        <label>Espace<select name="role"><option value="student">Élèves</option><option value="admin">Professeur</option></select></label>
-        <label>Code d’accès<input type="password" name="code" autocomplete="current-password" required></label>
-        <button class="primary">Entrer</button>
-        <p class="note" id="login-feedback" role="status"></p>
-        <p class="note" id="demo-info" hidden></p>
-      </form>
-      <aside id="server-pending" class="paper" hidden>
-        <h2>Ouverture prochaine</h2>
-        <p>Le carnet est en cours de mise en ligne. L’accès par code sera disponible une fois le serveur connecté.</p>
-      </aside>
-    </section>
     <footer class="gate-credit">
       <div class="shell">
         Photo des musiciens © Thomas Noble
