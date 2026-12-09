@@ -307,13 +307,13 @@ function slideVideo(url,name) {
 function showZoomReel() {
   const video=make('video',{
     class:'zoom-reel',
-    src:'presentation/cours-zoom.mp4',
-    autoplay:true,
+    src:'presentation/cours-zoom.mp4?v=valse-logo',
     controls:true,
     playsInline:true,
     'aria-label':'Présentation des cours de danse sur Zoom',
   });
   openModal('Cours de danse en ligne sur Zoom',video);
+  video.play().catch(()=>{});
 }
 
 function lessonSlides(c) {
