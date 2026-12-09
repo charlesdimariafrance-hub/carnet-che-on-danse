@@ -458,7 +458,7 @@ function renderCourse(c) {
   }
   const header=make('header',{class:'course-head'},make('div',{class:'header-row'},
     make('div',{},make('div',{class:'kicker',text:formatDate(c.date)}),title(c.title,'h1'),
-      wrap(button('Présenter les cours en ligne',showZoomReel,{class:'primary zoom-trigger'}),isAdmin()?button('Modifier le cours',startEdit,{class:'primary'}):null)),flyer));
+      wrap(button('Infos sur les cours en ligne',showZoomReel,{class:'primary zoom-trigger'}),isAdmin()?button('Modifier le cours',startEdit,{class:'primary'}):null)),flyer));
   return [header,renderPlayer('students',c.players.students),renderResources(c.resources),
     c.note?make('section',{class:'paper section-gap'},title('Notes du cours'),make('p',{class:'session-note',text:c.note})):null,
     renderComments(c),renderPlayer('show',c.players.show)];
