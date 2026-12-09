@@ -1,3 +1,4 @@
+import { t } from './i18n.js?v=langues';
 // Points représentatifs des régions métropolitaines, calculés à l’intérieur
 // des contours IGN Admin Express simplifiés :
 // https://github.com/gregoiredavid/france-geojson/blob/master/regions-version-simplifiee.geojson
@@ -36,7 +37,7 @@ export async function mapOrigin(value,signal) {
   endpoint.searchParams.set('q',origin.replaceAll(',',' '));
   endpoint.searchParams.set('limit','8');
   const response=await fetch(endpoint.href,{signal});
-  if(!response.ok)throw new Error('Géocodage indisponible.');
+  if(!response.ok)throw new Error(t('Géocodage indisponible.'));
   const payload=await response.json();
   const features=Array.isArray(payload.features)?payload.features:[];
   const match=features.find(feature=>{

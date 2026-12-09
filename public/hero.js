@@ -1,3 +1,4 @@
+import { t } from './i18n.js?v=langues';
 const directory = 'accueil/selection/';
 const frames = [
   { video: 'rigodon', position: '58% 49%' },
@@ -159,9 +160,13 @@ export function mountHero(root) {
     }
   }
 
+  function labelMotion() {
+    motionButton.setAttribute('aria-label',wantsMotion()?t('Mettre le fond animé en pause'):t('Relancer le fond animé'));
+  }
+
   function sync() {
     const enabled = wantsMotion();
-    motionButton.setAttribute('aria-label', enabled ? 'Mettre le fond animé en pause' : 'Relancer le fond animé');
+    labelMotion();
     motionButton.classList.toggle('gate-paused', !enabled);
     media.classList.toggle('gate-still', !running());
     clearTimeout(timer);
@@ -195,6 +200,7 @@ export function mountHero(root) {
   }, eventOptions);
   connection?.addEventListener?.('change', sync, eventOptions);
   document.addEventListener('visibilitychange', sync, eventOptions);
+  document.addEventListener('che-language', labelMotion, eventOptions);
   const observer = new IntersectionObserver(([entry]) => {
     visible = entry.intersectionRatio >= .15;
     sync();

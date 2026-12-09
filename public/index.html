@@ -1,26 +1,34 @@
 <!doctype html>
-<html lang="fr">
+<html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Les cours de danse de Che, on danse !">
-<title>Le carnet de cours · Che, on danse !</title>
+<meta name="description" content="Las clases de danza de Che, on danse !" data-i18n-content="Les cours de danse de Che, on danse !">
+<title>El cuaderno de clases · Che, on danse !</title>
 <link rel="preload" href="cormorant.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="leaflet.css">
-<link rel="stylesheet" href="styles.css?v=lecture-mobile">
+<link rel="stylesheet" href="styles.css?v=langues">
 <script src="config.js"></script>
 <script src="leaflet.js"></script>
-<script type="module" src="app.js?v=lecture-mobile"></script>
+<script type="module" src="app.js?v=langues"></script>
 </head>
 <body class="signed-out">
 <header class="site-header">
   <div class="shell head-inner">
     <a href="https://www.cheondanse.com/" class="signature">Che, on danse !</a>
     <nav class="public-access tools" aria-label="Che, on danse !">
-      <button type="button" id="public-zoom">Infos sur les cours en ligne</button>
-      <a class="button" href="https://wa.me/5491127723816" target="_blank" rel="noopener noreferrer">WhatsApp de Che, on danse !</a>
+      <button type="button" id="public-zoom" data-i18n="Infos sur les cours en ligne">Información sobre las clases en línea</button>
+      <a class="button" href="https://wa.me/5491127723816" target="_blank" rel="noopener noreferrer" data-i18n="WhatsApp de Che, on danse !">WhatsApp de Che, on danse !</a>
     </nav>
     <div id="account" class="tools"></div>
+    <label class="language-picker">
+      <span data-i18n="Langue">Idioma</span>
+      <select id="site-language">
+        <option value="es" lang="es" selected>Español</option>
+        <option value="fr" lang="fr">Français</option>
+        <option value="en" lang="en">English</option>
+      </select>
+    </label>
   </div>
 </header>
 <main class="shell">
@@ -30,35 +38,35 @@
         <img class="gate-image gate-current" src="accueil/danse.webp" width="768" height="432" alt="" fetchpriority="high">
       </div>
       <div class="shell gate-intro">
-        <p class="kicker">Danses traditionnelles françaises</p>
-        <h1>Le carnet<br><em>de cours</em></h1>
-        <p>Retrouve les musiques, les pas et les ressources de chaque cours.</p>
-        <section id="acces" class="gate-access" aria-label="Accéder au carnet">
+        <p class="kicker" data-i18n="Danses traditionnelles françaises">Danzas tradicionales francesas</p>
+        <h1><span data-i18n="Le carnet">El cuaderno</span><br><em data-i18n="de cours">de clases</em></h1>
+        <p data-i18n="Retrouve les musiques, les pas et les ressources de chaque cours.">Encontrá las músicas, los pasos y los recursos de cada clase.</p>
+        <section id="acces" class="gate-access" aria-label="Entrar al cuaderno" data-i18n-label="Accéder au carnet">
           <form id="login-form" class="paper">
-            <label>Espace<select name="role"><option value="student">Élèves</option><option value="admin">Professeur</option></select></label>
-            <label>Code d’accès<input type="password" name="code" autocomplete="current-password" required></label>
-            <button class="login-submit">Entrer</button>
+            <label><span data-i18n="Espace">Espacio</span><select name="role"><option value="student" data-i18n="Élèves">Estudiantes</option><option value="admin" data-i18n="Professeur">Docente</option></select></label>
+            <label><span data-i18n="Code d’accès">Código de acceso</span><input type="password" name="code" autocomplete="current-password" required></label>
+            <button class="login-submit" data-i18n="Entrer">Entrar</button>
             <p class="note" id="login-feedback" role="status"></p>
             <p class="note" id="demo-info" hidden></p>
           </form>
           <aside id="server-pending" class="paper" hidden>
-            <h2>Ouverture prochaine</h2>
-            <p>Le carnet est en cours de mise en ligne. L’accès par code sera disponible une fois le serveur connecté.</p>
+            <h2 data-i18n="Ouverture prochaine">Próximamente</h2>
+            <p data-i18n="Le carnet est en cours de mise en ligne. L’accès par code sera disponible une fois le serveur connecté.">El cuaderno se está publicando. El acceso con código estará disponible cuando se conecte el servidor.</p>
           </aside>
         </section>
       </div>
-      <button type="button" class="gate-motion" aria-label="Mettre le fond animé en pause" hidden></button>
+      <button type="button" class="gate-motion" aria-label="Pausar el fondo animado" data-i18n-label="Mettre le fond animé en pause" hidden></button>
     </div>
     <footer class="gate-credit">
       <div class="shell">
-        Photo des musiciens © Thomas Noble
+        <span data-i18n="Photo des musiciens © Thomas Noble">Foto de los músicos © Thomas Noble</span>
       </div>
     </footer>
   </section>
   <section id="workspace" hidden></section>
 </main>
 <dialog id="modal" aria-labelledby="modal-title">
-  <div class="dialog-head"><h2 id="modal-title"></h2><button type="button" class="plain" id="close-modal">Fermer</button></div>
+  <div class="dialog-head"><h2 id="modal-title"></h2><button type="button" class="plain" id="close-modal" data-i18n="Fermer">Cerrar</button></div>
   <div id="modal-body"></div>
 </dialog>
 <div id="notice" role="status" hidden></div>

@@ -602,3 +602,12 @@ dialog .slide-with-media { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2f
   .signature { font-size: 1.6rem; }
   .gate-intro h1 { margin-block: .7rem; }
 }
+
+.language-picker { display: inline-flex; gap: .4rem; align-items: center; color: var(--ink); font-size: .8rem; }
+.language-picker select { width: auto; padding: .32rem .4rem; }
+.site-header .head-inner { flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .head-inner > .signature { order: 0; }
+  .head-inner > .language-picker { order: 1; margin-left: auto; }
+  .head-inner > :is(.public-access, #account) { order: 2; }
+}

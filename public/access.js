@@ -1,3 +1,4 @@
+import { t } from './i18n.js?v=langues';
 export const uid=()=>crypto.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2);
 const core={version:1,courses:[],assets:{},comments:{}};
 export const defaultSlides=[
@@ -35,12 +36,12 @@ export class OnlineApi {
       headers.set('Content-Type','application/json');
       payload=JSON.stringify(body);
     }
-    if(!endpoint() && location.hostname.endsWith('.github.io'))throw new Error('Le serveur audio doit être configuré avant la connexion.');
+    if(!endpoint() && location.hostname.endsWith('.github.io'))throw new Error(t('Le serveur audio doit être configuré avant la connexion.'));
     const response=await fetch(endpoint()+'/api/'+path,{...rest,headers,body:payload,cache:'no-store'});
     if(!response.ok){
-      let message='Le serveur est indisponible.';
+      let message=t('Le serveur est indisponible.');
       try {message=(await response.json()).error||message;}catch{}
-      const error=new Error(message);
+      const error=new Error(t(message));
       error.status=response.status;
       throw error;
     }
@@ -113,7 +114,7 @@ function demoSeed() {
 
 function openDemoDatabase() {
   return new Promise((resolve,reject)=>{
-    if(!window.indexedDB)return reject(new Error('Stockage indisponible'));
+    if(!window.indexedDB)return reject(new Error(t('Stockage indisponible')));
     const req=indexedDB.open('che-danse-demo',1);
     req.onupgradeneeded=()=>req.result.createObjectStore('media');
     req.onsuccess=()=>resolve(req.result);
@@ -147,7 +148,7 @@ export class DemoApi {
   }
   persist(){try{localStorage.setItem('che.demo.data',JSON.stringify(this.data));}catch{}}
   async login(role,code){
-    if((role==='admin'?'onlineclases':'danse-essai')!==code)throw new Error('Ce code est incorrect.');
+    if((role==='admin'?'onlineclases':'danse-essai')!==code)throw new Error(t('Ce code est incorrect.'));
     this.identity={role};
     writeSession('che.demo.identity',this.identity);
     return this.identity;
@@ -162,7 +163,7 @@ export class DemoApi {
       return new Blob([bytes],{type:'audio/mpeg'});
     }
     const blob=this.files.get(id)||await demoDatabase('get',id).catch(()=>null);
-    if(!blob)throw new Error('Ajoute de nouveau le fichier dans la démonstration.');
+    if(!blob)throw new Error(t('Ajoute de nouveau le fichier dans la démonstration.'));
     return blob;
   }
   async save(course){

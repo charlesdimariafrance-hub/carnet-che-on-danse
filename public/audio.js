@@ -1,3 +1,4 @@
+import { t } from './i18n.js?v=langues';
 export function seconds(value) {
   if (typeof value === 'number') return Number.isFinite(value) ? Math.max(0,value) : null;
   const raw=String(value??'').trim().replace(',','.');
@@ -77,13 +78,13 @@ export class AudioDesk {
       await Promise.race([
         context.resume(),
         new Promise((_,reject)=>{
-          timeout=window.setTimeout(()=>reject(new Error('Le son est bloqué par le navigateur. Reste sur cette page et touche de nouveau Lire.')),5000);
+          timeout=window.setTimeout(()=>reject(new Error(t('Le son est bloqué par le navigateur. Reste sur cette page et touche de nouveau Lire.'))),5000);
         })
       ]);
     } finally {
       window.clearTimeout(timeout);
     }
-    if(context.state!=='running')throw new Error('Le navigateur a mis le son en pause. Touche de nouveau Lire.');
+    if(context.state!=='running')throw new Error(t('Le navigateur a mis le son en pause. Touche de nouveau Lire.'));
   }
   async buffer(id) {
     if(this.cache.has(id)) {
@@ -150,12 +151,12 @@ export class AudioDesk {
     const generation=this.generation;
     this.player=player;
     this.trackId=entries.length===1&&!settings.rows?entries[0].id:null;
-    this.onState({player,entryId:this.trackId,message:'Chargement de la musique…'});
+    this.onState({player,entryId:this.trackId,message:t('Chargement de la musique…')});
     try {
       await this.activate();
       if(generation!==this.generation)return;
       const rows=settings.rows??planSequence(entries,this.duration);
-      if(!rows.length) return this.stop('La liste est vide.');
+      if(!rows.length) return this.stop(t('La liste est vide.'));
       const firstCount=Math.min(rows.length,rows[0].overlap>0?2:1);
       const prepared=new Map();
       const prepare=index=>{
@@ -181,12 +182,12 @@ export class AudioDesk {
           if(generation!==this.generation)return;
           busy=false;
           prepared.delete(index);
-          if(ready.error) return this.stop('Un morceau n’a pas pu être décodé.');
+          if(ready.error) return this.stop(t('Un morceau n’a pas pu être décodé.'));
           const nominal=base+rows[index].at;
           const at=Math.max(this.context.currentTime+.045,nominal);
           if(at-nominal>.025)base+=at-nominal;
           try{this.schedule(rows,index,ready.buffer,at);}
-          catch{return this.stop('Ce passage n’a pas pu être lu. Vérifie ses points de coupe.');}
+          catch{return this.stop(t('Ce passage n’a pas pu être lu. Vérifie ses points de coupe.'));}
           prepare(index+1);
           if(index+2<rows.length && rows[index+2].at-rows[index].at<5)prepare(index+2);
         }
@@ -199,21 +200,21 @@ export class AudioDesk {
         const countdown=settings.count && t<0?Math.min(settings.count,Math.ceil(-t)):0;
         this.current=active.map(row=>({id:row.entry.id,time:row.start+t-row.at}));
         this.onState({player,countdown,entryId:this.trackId,active:this.current,
-          message:countdown?'Départ dans '+countdown+' s':active.length?'Lecture en cours': t<0?'Prêt…':'Chargement de la musique…'});
+          message:countdown?t('Départ dans ')+countdown+' s':active.length?t('Lecture en cours'): t<0?t('Prêt…'):t('Chargement de la musique…')});
         const last=rows[rows.length-1];
-        if(t>last.at+last.length+.05 && next===rows.length && !busy)return this.stop('Lecture terminée.');
+        if(t>last.at+last.length+.05 && next===rows.length && !busy)return this.stop(t('Lecture terminée.'));
         window.requestAnimationFrame(render);
       };
       this.scheduler=window.setInterval(()=>void run(),150);
       render();
     } catch(error){
-      if(generation===this.generation) this.stop('Lecture impossible. '+(error?.message||''));
+      if(generation===this.generation) this.stop(t('Lecture impossible. ')+(error?.message||''));
     }
   }
   schedule(rows,index,buffer,at) {
     const row=rows[index], previous=rows[index-1];
     const length=Math.min(row.length,buffer.duration-row.start);
-    if(length<=0)throw new Error('Intervalle vide');
+    if(length<=0)throw new Error(t('Intervalle vide'));
     const source=this.context.createBufferSource(), gain=this.context.createGain();
     source.buffer=buffer;
     const incoming=Math.min(row.incoming,length), overlap=Math.min(row.overlap,Math.max(0,length-incoming));
@@ -300,19 +301,19 @@ export class AudioDesk {
     }
   }
   async loop(player, entry, a, b, settings={}) {
-    if(!(b-a>=.05))return this.stop('Choisis deux points distincts, du premier au dernier.');
+    if(!(b-a>=.05))return this.stop(t('Choisis deux points distincts, du premier au dernier.'));
     this.stop();
     const generation=this.generation;
     this.player=player;
     this.trackId=entry.id;
-    this.onState({player,entryId:entry.id,message:'Chargement de la musique…'});
+    this.onState({player,entryId:entry.id,message:t('Chargement de la musique…')});
     try{
       await this.activate();
       if(generation!==this.generation)return;
       const buffer=await this.buffer(entry.asset);
       if(generation!==this.generation)return;
       const start=clamp(a,0,buffer.duration), end=clamp(b,start,buffer.duration);
-      if(end-start<.05)return this.stop('La boucle est trop courte.');
+      if(end-start<.05)return this.stop(t('La boucle est trop courte.'));
       const source=this.context.createBufferSource(), gain=this.context.createGain();
       source.buffer=buffer;
       source.loop=true;
@@ -328,12 +329,12 @@ export class AudioDesk {
         const t=this.context.currentTime-at;
         const countdown=settings.count && t<0?Math.min(settings.count,Math.ceil(-t)):0;
         this.onState({player,countdown,entryId:entry.id,active:t<0?[]:[{id:entry.id,time:start+t%(end-start)}],
-          message:countdown?'Départ dans '+countdown+' s':t<0?'Prêt…':'Boucle en cours'});
+          message:countdown?t('Départ dans ')+countdown+' s':t<0?t('Prêt…'):t('Boucle en cours')});
         window.requestAnimationFrame(render);
       };
       render();
     }catch(error){
-      if(generation===this.generation)this.stop('Ce passage n’a pas pu être lu. '+(error?.message||''));
+      if(generation===this.generation)this.stop(t('Ce passage n’a pas pu être lu. ')+(error?.message||''));
     }
   }
 }
