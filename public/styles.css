@@ -366,11 +366,15 @@ button:hover, .button:hover { background: #eee3d9; }
 dialog { border-radius: var(--radius); box-shadow: 0 24px 70px #2e201d38; }
 dialog::backdrop { background: #201717aa; }
 dialog:has(.zoom-presentation) {
+  --zoom-navy: #0d1621;
+  --zoom-panel: #182739;
+  --zoom-line: #526780;
+  --zoom-light: #dce5ef;
   width: min(53rem, calc(100% - 1.25rem));
   padding: 0;
-  border: 1px solid #5a423e;
+  border: 1px solid var(--zoom-line);
   border-radius: 16px;
-  background: #241b19;
+  background: var(--zoom-navy);
   color: #fff;
 }
 dialog:has(.zoom-presentation) .dialog-head {
@@ -391,17 +395,17 @@ dialog:has(.zoom-presentation) #modal-title {
   white-space: nowrap;
 }
 dialog:has(.zoom-presentation) #close-modal {
-  background: #302321;
+  background: var(--zoom-panel);
   color: #fff;
-  border: 1px solid #b29089;
+  border: 1px solid var(--zoom-line);
   border-radius: 20px;
   min-height: 44px;
 }
-dialog:has(.zoom-presentation) #close-modal:hover { background: #4d3532; }
+dialog:has(.zoom-presentation) #close-modal:hover { background: #273d55; }
 .zoom-presentation {
   display: grid;
   grid-template-columns: minmax(0, .95fr) minmax(0, 1fr);
-  background: #241b19;
+  background: var(--zoom-navy);
 }
 .zoom-screen {
   display: grid;
@@ -413,15 +417,15 @@ dialog:has(.zoom-presentation) #close-modal:hover { background: #4d3532; }
   width: min(100%, 40dvh);
   aspect-ratio: 9 / 16;
   border-radius: 8px;
-  background: #1a1413;
+  background: var(--zoom-navy);
 }
 .zoom-copy {
   align-self: center;
   padding: clamp(3.75rem, 6vw, 5rem) clamp(1.4rem, 5vw, 3.25rem) 2.75rem;
 }
-.zoom-copy p { max-width: 29ch; margin: 0 0 1rem; color: #e8dcd7; }
+.zoom-copy p { max-width: 29ch; margin: 0 0 1rem; color: var(--zoom-light); }
 .zoom-copy .zoom-schedule {
-  color: #ffaaa9;
+  color: #e7ba9f;
   font-size: .78rem;
   font-weight: 700;
   letter-spacing: .08em;
@@ -438,24 +442,28 @@ dialog:has(.zoom-presentation) #close-modal:hover { background: #4d3532; }
 .zoom-actions { display: grid; gap: .65rem; margin-top: 1.4rem; }
 .zoom-actions .button { justify-content: center; min-height: 48px; }
 .zoom-actions .primary, .zoom-trigger {
-  background: #bf293d;
-  border-color: #bf293d;
+  background: var(--wine);
+  border-color: var(--wine);
   color: #fff;
 }
 .zoom-actions .primary:hover, .zoom-trigger:hover {
-  background: #a21c31;
-  border-color: #a21c31;
+  background: var(--wine-dark);
+  border-color: var(--wine-dark);
 }
 .zoom-actions .zoom-booking {
   flex-direction: column;
   gap: .1rem;
   padding-block: .55rem;
   color: #fff;
-  background: #392522;
-  border-color: #f2878f;
+  background: var(--zoom-panel);
+  border-color: var(--zoom-line);
 }
-.zoom-actions .zoom-booking:hover { background: #583134; }
-.zoom-booking-address { color: #ffd1d1; font-size: .8rem; }
+.zoom-actions .zoom-booking:hover { background: #273d55; }
+.zoom-booking-address { color: var(--zoom-light); font-size: .8rem; }
+dialog:has(.zoom-presentation) :is(button, a):focus-visible {
+  outline: 2px solid #f0c9ae;
+  outline-offset: 3px;
+}
 @media (max-width: 640px) {
   .zoom-presentation { grid-template-columns: minmax(0, 1fr); }
   .zoom-screen { padding-top: 3.4rem; }
