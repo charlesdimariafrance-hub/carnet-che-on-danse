@@ -63,6 +63,28 @@ export class AudioDesk {
   get context() {
     return this.audioContext??=new (window.AudioContext||window.webkitAudioContext)();
   }
+  async activate() {
+    const context=this.context;
+    if(context.state==='running')return;
+    // Start a silent sample within the same tap that requests playback.
+    const silent=context.createBufferSource();
+    silent.buffer=context.createBuffer(1,1,context.sampleRate);
+    silent.connect(context.destination);
+    silent.onended=()=>silent.disconnect();
+    silent.start(0);
+    let timeout;
+    try {
+      await Promise.race([
+        context.resume(),
+        new Promise((_,reject)=>{
+          timeout=window.setTimeout(()=>reject(new Error('Le son est bloqué par le navigateur. Reste sur cette page et touche de nouveau Lire.')),5000);
+        })
+      ]);
+    } finally {
+      window.clearTimeout(timeout);
+    }
+    if(context.state!=='running')throw new Error('Le navigateur a mis le son en pause. Touche de nouveau Lire.');
+  }
   async buffer(id) {
     if(this.cache.has(id)) {
       const entry=this.cache.get(id);
@@ -72,7 +94,10 @@ export class AudioDesk {
     }
     const request=(async()=>{
       const data=await this.fetchAsset(id);
-      return this.context.decodeAudioData(await data.arrayBuffer());
+      const bytes=await data.arrayBuffer();
+      return new Promise((resolve,reject)=>{
+        this.context.decodeAudioData(bytes,resolve,reject)?.then(resolve,reject);
+      });
     })();
     this.cache.set(id,request);
     if(this.cache.size>4) this.cache.delete(this.cache.keys().next().value);
@@ -90,6 +115,8 @@ export class AudioDesk {
     };
   }
   stop(message='') {
+    const entryId=this.trackId;
+    this.trackId=null;
     this.generation++;
     window.clearInterval(this.scheduler);
     for(const node of this.nodes){
@@ -99,7 +126,7 @@ export class AudioDesk {
     this.nodes.clear();
     this.player=null;
     this.current=null;
-    this.onState({message});
+    this.onState({message,entryId});
   }
 
   beep(at, accent) {
@@ -122,9 +149,11 @@ export class AudioDesk {
     this.stop();
     const generation=this.generation;
     this.player=player;
-    this.onState({player,message:'Chargement de la musique…'});
+    this.trackId=entries.length===1&&!settings.rows?entries[0].id:null;
+    this.onState({player,entryId:this.trackId,message:'Chargement de la musique…'});
     try {
-      await this.context.resume();
+      await this.activate();
+      if(generation!==this.generation)return;
       const rows=settings.rows??planSequence(entries,this.duration);
       if(!rows.length) return this.stop('La liste est vide.');
       const firstCount=Math.min(rows.length,rows[0].overlap>0?2:1);
@@ -169,7 +198,7 @@ export class AudioDesk {
         const active=rows.filter(row=>row.at<=t && t<row.at+row.length);
         const countdown=settings.count && t<0?Math.min(settings.count,Math.ceil(-t)):0;
         this.current=active.map(row=>({id:row.entry.id,time:row.start+t-row.at}));
-        this.onState({player,countdown,active:this.current,
+        this.onState({player,countdown,entryId:this.trackId,active:this.current,
           message:countdown?'Départ dans '+countdown+' s':active.length?'Lecture en cours': t<0?'Prêt…':'Chargement de la musique…'});
         const last=rows[rows.length-1];
         if(t>last.at+last.length+.05 && next===rows.length && !busy)return this.stop('Lecture terminée.');
@@ -275,8 +304,11 @@ export class AudioDesk {
     this.stop();
     const generation=this.generation;
     this.player=player;
+    this.trackId=entry.id;
+    this.onState({player,entryId:entry.id,message:'Chargement de la musique…'});
     try{
-      await this.context.resume();
+      await this.activate();
+      if(generation!==this.generation)return;
       const buffer=await this.buffer(entry.asset);
       if(generation!==this.generation)return;
       const start=clamp(a,0,buffer.duration), end=clamp(b,start,buffer.duration);
@@ -295,13 +327,13 @@ export class AudioDesk {
         if(generation!==this.generation)return;
         const t=this.context.currentTime-at;
         const countdown=settings.count && t<0?Math.min(settings.count,Math.ceil(-t)):0;
-        this.onState({player,countdown,active:t<0?[]:[{id:entry.id,time:start+t%(end-start)}],
+        this.onState({player,countdown,entryId:entry.id,active:t<0?[]:[{id:entry.id,time:start+t%(end-start)}],
           message:countdown?'Départ dans '+countdown+' s':t<0?'Prêt…':'Boucle en cours'});
         window.requestAnimationFrame(render);
       };
       render();
-    }catch{
-      if(generation===this.generation)this.stop('Ce passage n’a pas pu être lu.');
+    }catch(error){
+      if(generation===this.generation)this.stop('Ce passage n’a pas pu être lu. '+(error?.message||''));
     }
   }
 }

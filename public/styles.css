@@ -67,7 +67,8 @@ canvas.wave{display:block;width:100%;height:100%;cursor:crosshair;touch-action:p
 .play-status[data-count=true]{font-weight:800;color:var(--wine);font-size:1.3rem}
 .track{border:1px solid var(--line);border-radius:7px;padding:.85rem;margin:.62rem 0;background:var(--paper)}
 .track.playing{border-color:var(--wine);box-shadow:inset 3px 0 var(--wine)}
-.track-title{display:flex;align-items:baseline;gap:.55rem;overflow-wrap:anywhere}
+.track-title{display:flex;align-items:baseline;gap:.55rem;min-width:0}
+.track-title h3{min-width:0;overflow-wrap:anywhere}
 .track-number{color:var(--wine-dark);font-weight:700;font-variant-numeric:tabular-nums}
 .track-time{font-variant-numeric:tabular-nums;min-width:100px}
 .track-head{margin-bottom:.6rem}
@@ -404,7 +405,7 @@ button:hover, .button:hover { background: var(--sky-soft); }
 .course-itinerary .course-track-link:hover, .course-itinerary .course-track-link[aria-current="true"] {
   background: #26344fba;
 }
-.course-track-number { font-family: var(--display); font-size: 1.6rem; line-height: 1; color: var(--sky); }
+.course-track-number { white-space: nowrap; font-family: var(--display); font-size: 1.75rem; line-height: 1; color: var(--sky); }
 .course-track-name { overflow-wrap: anywhere; }
 .course-track-link[aria-current="true"] .course-track-name {
   text-decoration: underline;
@@ -428,7 +429,9 @@ button:hover, .button:hover { background: var(--sky-soft); }
 .player { padding: clamp(.8rem, 2.1vw, 1.6rem); }
 .player-header h2 { font-size: clamp(1.9rem, 3.6vw, 3.1rem); }
 .track { border-radius: var(--radius); background: var(--paper); }
-.track-number { font-size: .82rem; font-weight: 650; }
+.track-number { flex: none; white-space: nowrap; font-size: 1.02rem; font-weight: 650; }
+.track-progress { margin: .35rem 0 0; color: var(--muted); font-size: .85rem; }
+.track-progress:empty { display: none; }
 .plot { background: var(--mist); border-radius: var(--radius); }
 
 dialog { border-radius: var(--radius); box-shadow: 0 24px 70px #18233a38; }

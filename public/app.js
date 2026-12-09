@@ -1,4 +1,4 @@
-import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js';
+import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=lecture-mobile';
 import {OnlineApi, DemoApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js';
 
 import { mapOrigin } from './map-origin.js';
@@ -590,6 +590,8 @@ function showPlaying(event) {
   }
   for(const u of controls.values()){
     const now=active.get(u.entry.id);
+    const progress=u.entry.id===event.entryId&&!event.active?.length?event.message||'':'';
+    if(u.progress.textContent!==progress)u.progress.textContent=progress;
     const isCurrent=now!==undefined&&u.key===event.player;
     u.card.classList.toggle('playing',isCurrent);
     if(isCurrent){
@@ -642,7 +644,8 @@ function renderTrack(key,list,item,index,editing) {
   const time=make('span',{class:'track-time'});
   const line=make('div',{class:'playline'});
   const card=make('article',{class:'track',tabIndex:-1});
-  const ui={canvas,time,line,card,entry:item,key,wasPlaying:false};
+  const progress=make('p',{class:'track-progress',role:'status'});
+  const ui={canvas,time,line,card,progress,entry:item,key,wasPlaying:false};
   controls.set(item.id,ui);
   const waveform=button('Afficher la forme d’onde',async()=>{
     waveform.disabled=true;
@@ -699,7 +702,7 @@ function renderTrack(key,list,item,index,editing) {
         if(next){setCursor(next.at);playFrom(key,item,next.at);}
         else notify('Tu es au dernier repère.');
       }):null),
-    markerLine,loops,item.details?make('p',{class:'session-note note',text:item.details}):null,
+    progress,markerLine,loops,item.details?make('p',{class:'session-note note',text:item.details}):null,
     resourceButtons,
     editing?trackEditor(key,list,item,index,setCursor):null].flat(Infinity).filter(Boolean));
   return card;
