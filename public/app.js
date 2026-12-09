@@ -522,24 +522,24 @@ function paint(u) {
   const duration=trackDuration(u.entry)||1;
   const start=u.entry.start??0, end=u.entry.end??duration;
   if(start>0||end<duration){
-    ctx.fillStyle='#e9d5d6';
+    ctx.fillStyle='#DCEAF6';
     ctx.fillRect(w*start/duration,0,w*(end-start)/duration,h);
   }
-  ctx.fillStyle='#a4a5a8';
+  ctx.fillStyle='#8DBBE3';
   ctx.fillRect(0,h/2,w,1);
   const cached=waveforms.get(u.entry.asset);
   const fromIndex=state.assets[u.entry.asset]?.peaks;
   const peaks=cached instanceof Float32Array?cached:fromIndex?Uint8Array.from(atob(fromIndex),character=>character.charCodeAt(0)):null;
   const scale=peaks instanceof Uint8Array?1/255:1;
   if(peaks?.length){
-    ctx.fillStyle='#394a60';
+    ctx.fillStyle='#26344F';
     for(let x=0;x<w;x+=2.4){
       const amount=Math.max(.8,Math.sqrt(peaks[Math.min(peaks.length-1,Math.floor(x/w*peaks.length))]*scale)*h*.46);
       ctx.fillRect(x,h/2-amount,1.35,amount*2);
     }
   }
   for(const m of u.entry.markers){
-    ctx.fillStyle='#936516';
+    ctx.fillStyle='#A8262F';
     ctx.fillRect(Math.min(w-2,w*m.at/duration),0,2,h);
   }
 }
