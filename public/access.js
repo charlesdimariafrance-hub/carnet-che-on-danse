@@ -1,4 +1,4 @@
-import { t } from './i18n.js?v=abonnements';
+import { t } from './i18n.js?v=visite';
 export const uid=()=>crypto.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2);
 const core={version:1,courses:[],assets:{},comments:{}};
 export const defaultSlides=[
@@ -114,6 +114,42 @@ function demoSeed() {
     state.courses.push(course);
   });
   return state;
+}
+
+export function tourApi(){
+  const data=demoSeed();
+  const examples=[
+    ['brunch','Exemple de cours du brunch','Moulins, 03000'],
+    ['renaissance','Exemple de cours Renaissance et Moyen Âge','Langres, 52200'],
+    ['historical','Exemple de cours de danses historiques','Paris, 75000'],
+    ['lycee','Exemple de cours du Lycée','Vallée d’Ossau']
+  ];
+  data.courses=examples.map(([group,heading,origin],index)=>{
+    const course=structuredClone(data.courses[index%data.courses.length]);
+    course.id='tour-'+group;
+    course.date='';
+    course.title=t(heading);
+    course.groups=[group];
+    course.note=t('Ce cours est un exemple. Les pistes et les repères servent à essayer les commandes.');
+    course.players.students=course.players.students.filter(track=>track.asset.startsWith('exercice-'));
+    for(const [i,track] of course.players.students.entries()){
+      track.id=course.id+'-'+i;
+      track.title=t(i===0?'Exercice sonore 1':'Exercice sonore 2');
+      track.origin=origin;
+      track.markers=track.markers.map(mark=>({...mark,label:t(mark.label),note:t(mark.note)}));
+    }
+    course.players.show=course.players.show.map((track,i)=>({...track,title:t(i===0?'Exercice sonore 1':'Exercice sonore 2')}));
+    return course;
+  });
+  return {
+    identity:{role:'student'},
+    async state(){return structuredClone(data);},
+    async asset(id){
+      if(id==='exercice-1')return testSound(220,16);
+      if(id==='exercice-2')return testSound(294,13);
+      throw new Error(t('Fichier indisponible.'));
+    }
+  };
 }
 
 function openDemoDatabase() {

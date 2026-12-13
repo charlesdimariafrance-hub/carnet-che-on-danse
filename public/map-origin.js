@@ -1,4 +1,4 @@
-import { t } from './i18n.js?v=abonnements';
+import { t } from './i18n.js?v=visite';
 // Points représentatifs des régions métropolitaines, calculés à l’intérieur
 // des contours IGN Admin Express simplifiés :
 // https://github.com/gregoiredavid/france-geojson/blob/master/regions-version-simplifiee.geojson

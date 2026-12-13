@@ -7,16 +7,17 @@
 <title>El cuaderno de clases · Che, on danse !</title>
 <link rel="preload" href="cormorant.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="leaflet.css">
-<link rel="stylesheet" href="styles.css?v=abonnements">
+<link rel="stylesheet" href="styles.css?v=visite">
 <script src="config.js"></script>
 <script src="leaflet.js"></script>
-<script type="module" src="app.js?v=abonnements"></script>
+<script type="module" src="app.js?v=visite"></script>
 </head>
 <body class="signed-out">
 <header class="site-header">
   <div class="shell head-inner">
     <a href="https://www.cheondanse.com/" class="signature">Che, on danse !</a>
     <nav class="public-access tools" aria-label="Che, on danse !">
+      <button type="button" id="public-tour" data-i18n="Visite de cinq minutes">Visita de cinco minutos</button>
       <button type="button" class="primary" id="public-access-request" data-i18n="Demander un accès au carnet">Solicitar acceso al cuaderno</button>
       <button type="button" id="public-zoom" data-i18n="Infos sur les cours en ligne">Información sobre las clases en línea</button>
       <a class="button" href="https://wa.me/5491127723816" target="_blank" rel="noopener noreferrer" data-i18n="WhatsApp de Che, on danse !">WhatsApp de Che, on danse !</a>
@@ -64,12 +65,26 @@
       </div>
     </footer>
   </section>
+  <section id="tour-groups" class="paper" hidden></section>
   <section id="workspace" hidden></section>
 </main>
 <dialog id="modal" aria-labelledby="modal-title">
   <div class="dialog-head"><h2 id="modal-title"></h2><button type="button" class="plain" id="close-modal" data-i18n="Fermer">Cerrar</button></div>
   <div id="modal-body"></div>
 </dialog>
+<section id="tour-panel" aria-label="Visita guiada" data-i18n-label="Visite guidée" hidden>
+  <div class="tour-panel-inner">
+    <div class="tour-panel-copy" role="status">
+      <h2 id="tour-step"></h2>
+      <p id="tour-description"></p>
+    </div>
+    <div class="tour-panel-controls">
+      <span id="tour-clock" aria-live="off"></span>
+      <button type="button" aria-pressed="false" id="tour-voice" data-i18n="Couper la narration">Silenciar narración</button>
+      <button type="button" id="tour-exit" data-i18n="Quitter la visite">Salir de la visita</button>
+    </div>
+  </div>
+</section>
 <div id="notice" role="status" hidden></div>
 </body>
 </html>

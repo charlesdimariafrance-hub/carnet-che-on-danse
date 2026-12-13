@@ -1,12 +1,20 @@
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=abonnements';
-import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=abonnements';
-import {OnlineApi, DemoApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=abonnements';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=visite';
+import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=visite';
+import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=visite';
 
-import { mapOrigin } from './map-origin.js?v=abonnements';
-import { mountHero } from './hero.js?v=abonnements';
+import { mapOrigin } from './map-origin.js?v=visite';
+import { mountHero } from './hero.js?v=visite';
+import { hasVisited, resumeVisit, startVisit, finishVisit, visitPhase, narrate, stopNarration } from './tour.js?v=visite';
 
 const $=(selector,root=document)=>root.querySelector(selector);
-const demo=previewMode(), api=demo?new DemoApi():new OnlineApi();
+const demo=previewMode();
+const visitParam=new URLSearchParams(location.search).get('visite');
+let tour=visitParam==='1'?resumeVisit():null;
+if(visitParam==='1'&&!tour)history.replaceState(null,'',location.pathname+'?visite=fin');
+let api=tour?tourApi():demo?new DemoApi():new OnlineApi();
+let tourStage=-1,tourTimer,tourMuted=false,tourGroup='';
+const tourPanel=$('#tour-panel');
+const tourGroups=$('#tour-groups');
 const modal=$('#modal'), modalBody=$('#modal-body');
 const labels={get students(){return t('Lecteur des élèves');},get show(){return t('Lecteur de représentation');}};
 const kinds={get video(){return t('Vidéo');},get image(){return t('Image ou costume');},get pdf(){return t('PDF ou livre');},get link(){return t('Lien');}};
@@ -434,6 +442,114 @@ const accessGroups={
   lycee:'Danses françaises au Lycée'
 };
 
+const tourScenes=[
+  ['Accueil','Bienvenue dans le Carnet Che, on danse ! Sur cette page, les élèves entrent avec leur code personnel ou demandent un accès. Le menu permet de choisir l’espagnol, le français ou l’anglais.'],
+  ['Les groupes de cours','Le Carnet se divise en quatre groupes : les danses du brunch, les danses de la Renaissance et du Moyen Âge, les danses historiques et les danses françaises au Lycée.'],
+  ['Les codes d’accès','Un code peut ouvrir un cours, plusieurs groupes ou tout le Carnet. Pour demander un code, choisis ton groupe et contacte Charles sur WhatsApp. Le professeur confirme le paiement et envoie le code.'],
+  ['La fiche d’un cours','Chaque cours rassemble les danses travaillées. La liste des danses permet de retrouver le morceau correspondant dans le lecteur. Tu peux passer d’un cours à l’autre depuis la liste.'],
+  ['Le lecteur des élèves','Le lecteur des élèves permet d’écouter un morceau ou d’enchaîner le programme du cours. La barre sonore sert à se déplacer dans le morceau. Le décompte de cinq secondes est facultatif.'],
+  ['Les repères, la carte et les ressources','Les repères permettent de reprendre à un endroit précis, ou de répéter un passage en boucle. La carte situe la danse. Selon le cours, tu trouveras aussi des vidéos, des images et des documents.'],
+  ['Les notes et les cours en ligne','Les notes du cours aident à reprendre les pas vus en classe. Le bouton sur les cours en ligne donne des informations sur les séances Zoom. Le lien WhatsApp permet de joindre Charles.'],
+  ['Le lecteur de représentation','Le lecteur de représentation sert à préparer l’ordre et les raccords entre les morceaux. Dans un instant, tu pourras essayer les commandes et changer de groupe pendant une minute.'],
+  ['À toi d’essayer','Tu peux maintenant choisir un groupe, lancer une piste, ouvrir la carte ou essayer une boucle. Il te reste une minute.']
+];
+
+function renderTourGroups(){
+  tourGroups.hidden=!tour || tourStage<1 || tourStage===3 || (tourStage>=4&&tourStage<8);
+  if(tourGroups.hidden)return;
+  tourGroups.replaceChildren(title(t('Les groupes de cours')),make('div',{class:'tour-drawers'},
+    Object.entries(accessGroups).map(([id,name])=>{
+      const open=()=>{tourGroup=id;choose('tour-'+id);};
+      return tourStage===8?button(t(name),open,{'aria-pressed':String(id===tourGroup)}):
+        make('p',{class:'tour-drawer',text:t(name)});
+    })),tourStage===2?quiet(t('Une formule mensuelle est proposée à 3 000 ARS en Argentine et à 2 USD depuis l’étranger.')):null);
+}
+
+function closeTour(){
+  if(!tour)return;
+  clearInterval(tourTimer);
+  stopNarration();
+  desk.stop();
+  desk.dropCache();
+  finishVisit(tour);
+  location.replace(location.pathname+'?visite=fin');
+}
+
+function repeatTourNarration(){
+  if(tourMuted||document.hidden||tourStage<0)return;
+  const voice=$('#tour-voice');
+  const unavailable=()=>{
+    tourMuted=true;
+    voice.setAttribute('aria-pressed','true');
+  };
+  const locale=document.documentElement.lang==='es'?'es-AR':interfaceLocale();
+  if(!narrate(t(tourScenes[tourStage][1]),locale,unavailable))unavailable();
+}
+
+function updateTour(){
+  if(!tour)return;
+  if(!resumeVisit()){closeTour();return;}
+  const phase=visitPhase(tour.startedAt);
+  const secondsLeft=Math.ceil(phase.remaining/1000);
+  $('#tour-clock').textContent=String(Math.floor(secondsLeft/60))+':'+String(secondsLeft%60).padStart(2,'0');
+  if(phase.stage===tourStage)return;
+  tourStage=phase.stage;
+  const [heading,description]=tourScenes[tourStage];
+  $('#tour-step').textContent=t(heading);
+  $('#tour-description').textContent=t(description);
+  if(tourStage===3){tourGroup='brunch';selected='tour-brunch';}
+  if(tourStage===5){tourGroup='lycee';selected='tour-lycee';}
+  if(tourStage===8){tourGroup='renaissance';selected='tour-renaissance';}
+  render();
+  repeatTourNarration();
+  const target=['.gate-intro','#tour-groups','#tour-groups','.course-banner',
+    '#workspace .player','#workspace .track','#tour-course-notes','#tour-show','#workspace .player'][tourStage];
+  requestAnimationFrame(()=>$(target)?.scrollIntoView({block:'start',
+    behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}));
+}
+
+async function enterTour(){
+  if(!tour)return;
+  api=tourApi();
+  tourPanel.hidden=false;
+  document.body.classList.add('tour-active');
+  $('.site-header').querySelector('.signature').inert=true;
+  $('.public-access').inert=true;
+  $('#account').inert=true;
+  $('#login').inert=true;
+  $('#tour-voice').hidden=!window.speechSynthesis;
+  await refresh();
+  updateTour();
+  tourTimer=setInterval(updateTour,250);
+}
+
+function tourOffer(){
+  if(hasVisited()){
+    openModal(t('Visite de cinq minutes'),make('div',{},
+      quiet(t('La visite a déjà été utilisée dans ce navigateur.')),
+      wrap(button(t('Demander un accès au carnet'),requestAccess,{class:'primary'}))));
+    return;
+  }
+  const problem=make('p',{role:'status'});
+  const start=button(t('Commencer la visite'),async()=>{
+    start.disabled=true;
+    try{
+      tour=await startVisit();
+      if(!tour){tourOffer();return;}
+      history.replaceState(null,'',location.pathname+'?visite=1');
+      closeModal();
+      await enterTour();
+      $('#tour-exit').focus({preventScroll:true});
+    }catch{
+      problem.textContent=t('Pour lancer la visite, autorise le stockage local du navigateur.');
+      start.disabled=false;
+    }
+  },{class:'primary'});
+  openModal(t('Visite de cinq minutes'),make('div',{},
+    quiet(t('Quatre minutes de visite commentée, puis une minute pour essayer les boutons. Une visite par navigateur.')),
+    problem,wrap(start)));
+}
+
 function requestAccess() {
   const group=make('select',{},Object.entries(accessGroups).map(([id,name])=>make('option',{value:id,text:t(name)})));
   const payment=make('select',{},[
@@ -543,16 +659,20 @@ function render() {
   statusFields=new Map();
   clearURLs(pageURLs);
   const lobby=$('#login'), workspace=$('#workspace'), account=$('#account');
-  document.body.classList.toggle('signed-out',!api.identity);
-  lobby.hidden=Boolean(api.identity);
-  workspace.hidden=!api.identity;
+  const showLobby=!api.identity || Boolean(tour&&tourStage<3);
+  document.body.classList.toggle('signed-out',showLobby);
+  lobby.hidden=!showLobby;
+  workspace.hidden=showLobby;
+  workspace.inert=Boolean(tour&&tourStage!==8);
+  renderTourGroups();
   account.replaceChildren();
   workspace.replaceChildren();
-  if(!api.identity)return;
-  account.append(...[make('span',{class:'quiet',text:demo?t('Démonstration locale'):isAdmin()?t('Espace professeur'):t('Espace élèves')}),
+  if(showLobby)return;
+  if(!tour)account.append(...[make('span',{class:'quiet',text:demo?t('Démonstration locale'):isAdmin()?t('Espace professeur'):t('Espace élèves')}),
     state.accessManagement?button(t('Gérer les codes d’accès'),manageAccess):null,
     button(t('Déconnexion'),()=>{if(acceptableChange())logout();},{class:'plain'})].filter(Boolean));
   const nav=make('nav',{'aria-label':t('Liste des cours')},[...state.courses]
+    .filter(c=>!tour || tourStage===3 || !tourGroup || c.groups.includes(tourGroup))
     .sort((a,b)=>b.date.localeCompare(a.date)).map(c=>{
       const b=button('',()=>choose(c.id),{'aria-current':String(c.id===selected&&!draft)});
       b.append(make('span',{class:'date',text:formatDate(c.date)}),make('span',{class:'course-nav-title',text:c.title}));
@@ -601,8 +721,9 @@ function renderCourse(c) {
       wrap(button(t('Infos sur les cours en ligne'),showZoomReel,{class:'primary zoom-trigger'}),isAdmin()?button(t('Modifier le cours'),startEdit,{class:'primary'}):null)),flyer),itinerary),
     make('button',{type:'button',class:'gate-motion',hidden:true,'aria-label':t('Mettre le fond animé en pause')}));
   return [header,renderPlayer('students',c.players.students),renderResources(c.resources),
-    c.note?make('section',{class:'paper section-gap'},title(t('Notes du cours')),make('p',{class:'session-note',text:c.note})):null,
-    renderComments(c),renderPlayer('show',c.players.show)];
+    c.note?make('section',{class:'paper section-gap',...(tour?{id:'tour-course-notes'}:{})},title(t('Notes du cours')),make('p',{class:'session-note',text:c.note})):null,
+    tour?make('div',{id:'tour-show'},renderPlayer('show',c.players.show)):renderComments(c),
+    tour?null:renderPlayer('show',c.players.show)];
 }
 function renderResources(resources) {
   if(!resources?.length)return null;
@@ -1190,7 +1311,29 @@ languageSelect.addEventListener('change',()=>{
   if(demo)demoInfo.textContent=t('Démo locale · code élève « danse-essai » · code professeur « onlineclases ».');
   document.dispatchEvent(new Event('che-language'));
   closeModal();
-  render();
+  if(tour){
+    api=tourApi();
+    void refresh().then(()=>{
+      const [heading,description]=tourScenes[tourStage];
+      $('#tour-step').textContent=t(heading);
+      $('#tour-description').textContent=t(description);
+      repeatTourNarration();
+    });
+  }else render();
+});
+$('#public-tour').addEventListener('click',tourOffer);
+$('#tour-exit').addEventListener('click',closeTour);
+$('#tour-voice').addEventListener('click',event=>{
+  tourMuted=!tourMuted;
+  event.currentTarget.setAttribute('aria-pressed',String(tourMuted));
+  if(tourMuted)stopNarration();else repeatTourNarration();
+});
+$('#workspace').addEventListener('click',()=>{if(tour&&tourStage===8)stopNarration();},{capture:true});
+window.addEventListener('storage',()=>{if(tour)updateTour();});
+document.addEventListener('visibilitychange',()=>{
+  if(!tour)return;
+  if(document.hidden)stopNarration();
+  else updateTour();
 });
 mountHero($('.gate-hero'));
 $('#public-access-request').addEventListener('click',requestAccess);
@@ -1225,5 +1368,12 @@ loginForm.addEventListener('submit',async event=>{
     feedback.textContent=t(error.message);
   }finally{submit.disabled=false;}
 });
-if(api.identity)refresh().catch(()=>logout());
-else render();
+if(tour)void enterTour().catch(closeTour);
+else if(api.identity)refresh().catch(()=>logout());
+else {
+  render();
+  if(new URLSearchParams(location.search).get('visite')==='fin'){
+    openModal(t('La visite est terminée'),make('div',{},quiet(t('Tu peux demander ton code pour accéder aux vrais cours.')),
+      wrap(button(t('Demander un accès au carnet'),requestAccess,{class:'primary'}))));
+  }
+}
