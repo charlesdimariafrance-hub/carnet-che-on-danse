@@ -1,9 +1,9 @@
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=dupliquer';
-import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=dupliquer';
-import {OnlineApi, DemoApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=dupliquer';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=acces';
+import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=acces';
+import {OnlineApi, DemoApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=acces';
 
-import { mapOrigin } from './map-origin.js?v=dupliquer';
-import { mountHero } from './hero.js?v=dupliquer';
+import { mapOrigin } from './map-origin.js?v=acces';
+import { mountHero } from './hero.js?v=acces';
 
 const $=(selector,root=document)=>root.querySelector(selector);
 const demo=previewMode(), api=demo?new DemoApi():new OnlineApi();
@@ -427,6 +427,106 @@ modal.addEventListener('keydown',event=>{
   }
 });
 
+const accessGroups={
+  brunch:'Danses du brunch',
+  renaissance:'Danses de la Renaissance et du Moyen Âge',
+  historical:'Danses historiques',
+  lycee:'Danses françaises au Lycée'
+};
+
+function requestAccess() {
+  const group=make('select',{},Object.entries(accessGroups).map(([id,name])=>make('option',{value:id,text:t(name)})));
+  const payment=make('select',{},[
+    make('option',{value:'ar',text:t('Argentine · 3 000 ARS')}),
+    make('option',{value:'international',text:t('Depuis l’étranger · 2 USD')})
+  ]);
+  const instructions=make('p',{class:'access-instructions'});
+  const contact=link(t('Demander mon code via WhatsApp'),'https://wa.me/5491127723816');
+  contact.classList.add('primary');
+  const update=()=>{
+    const local=payment.value==='ar';
+    instructions.replaceChildren(local
+      ? make('span',{},t('Virement de 3 000 ARS à l’alias '),make('strong',{text:'cheondan'}),t('. Envoie ton justificatif sur WhatsApp.'))
+      : t('Depuis l’étranger, demande sur WhatsApp comment régler les 2 USD.'));
+    const request=t('Bonjour ! Je souhaite un accès d’un mois à ce groupe du Carnet : ') + t(accessGroups[group.value]) + '. ';
+    const paymentNote=local?t('Je joins mon justificatif de virement de 3 000 ARS.'):t('Comment puis-je régler les 2 USD depuis l’étranger ?');
+    contact.href='https://wa.me/5491127723816?text='+encodeURIComponent(request+paymentNote);
+  };
+  group.onchange=payment.onchange=update;
+  update();
+  openModal(t('Demander un accès au carnet'),make('div',{},
+    quiet(t('Le code est valable un mois à compter de l’activation, après validation du paiement.')),
+    make('div',{class:'field-grid access-request-fields'},label(t('Groupe de cours'),group),label(t('Lieu de paiement'),payment)),
+    instructions,wrap(contact)));
+}
+
+function accessChoices(options,initial,onchange,legend) {
+  const chosen=new Set(initial);
+  return make('fieldset',{class:'access-choices'},make('legend',{text:legend}),
+    options.map(([id,name])=>check(name,chosen.has(id),enabled=>{
+      if(enabled)chosen.add(id);
+      else chosen.delete(id);
+      onchange([...chosen]);
+    })));
+}
+function manageAccess() {
+  const output=make('div',{role:'status'});
+  const records=make('div',{},quiet(t('Chargement des codes…')));
+  const name=make('input',{type:'text',required:true,maxLength:120});
+  let groups=[],courseIds=[];
+  const all=make('input',{type:'checkbox'});
+  const monthly=make('input',{type:'checkbox',checked:true});
+  const options=Object.entries(accessGroups).map(([id,name])=>[id,t(name)]);
+  const courses=[...state.courses].sort((a,b)=>b.date.localeCompare(a.date));
+  const allowed=make('div',{},accessChoices(options,[],value=>groups=value,t('Groupes de cours')),
+    accessChoices(courses.map(c=>[c.id,formatDate(c.date)+' · '+c.title]),[],value=>courseIds=value,t('Cours individuels')));
+  all.onchange=()=>allowed.hidden=all.checked;
+  const form=make('form',{},label(t('Nom de l’élève ou du groupe'),name),
+    make('label',{class:'check'},all,t('Tous les cours')),allowed,
+    make('label',{class:'check'},monthly,t('Valable un mois à partir d’aujourd’hui')),
+    wrap(make('button',{type:'submit',class:'primary',text:t('Générer un code')})),output);
+  const formatExpiration=value=>new Intl.DateTimeFormat(interfaceLocale(),{dateStyle:'medium',timeZone:'America/Argentina/Buenos_Aires'}).format(value);
+  const renderRecords=async()=>{
+    try{
+      const rows=await api.accessCodes();
+      records.replaceChildren(...(rows.length?rows.map(row=>{
+        const status=row.revoked?t('Désactivé'):row.expiresAt!==null&&row.expiresAt<=Date.now()?t('Expiré'):
+          row.expiresAt===null?t('Sans expiration'):t('Valable jusqu’au ')+formatExpiration(row.expiresAt);
+        const scope=row.all?t('Tous les cours'):[
+          ...row.groups.map(id=>t(accessGroups[id])),...row.courseIds.map(id=>courses.find(c=>c.id===id)?.title).filter(Boolean)
+        ].join(' · ');
+        const revoke=button(t('Désactiver'),async()=>{
+          revoke.disabled=true;
+          try{await api.revokeAccessCode(row.id);await renderRecords();}
+          catch(error){handle(error);revoke.disabled=false;}
+        });
+        return make('div',{class:'resource-row header-row'},make('div',{},make('strong',{text:row.label}),quiet(scope),quiet(status)),
+          !row.revoked&&(row.expiresAt===null||row.expiresAt>Date.now())?revoke:null);
+      }):[quiet(t('Aucun code créé.'))]));
+    }catch(error){records.replaceChildren(quiet(error.message));if(error.status===401)handle(error);}
+  };
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    const submit=form.querySelector('button[type=submit]');
+    submit.disabled=true;
+    try{
+      const result=await api.createAccessCode({label:name.value,all:all.checked,groups,courseIds,month:monthly.checked});
+      const code=make('input',{type:'text',readOnly:true,value:result.code});
+      output.replaceChildren(label(t('Code à transmettre à l’élève'),code),
+        quiet(t('Copie le code maintenant. Il ne sera plus affiché après fermeture.')),
+        button(t('Copier le code'),async()=>{
+          try{await navigator.clipboard.writeText(result.code);notify(t('Code copié.'));}
+          catch{code.select();}
+        }));
+      name.value='';
+      await renderRecords();
+    }catch(error){output.replaceChildren(quiet(error.message));if(error.status===401)handle(error);}
+    finally{submit.disabled=false;}
+  };
+  openModal(t('Gérer les codes d’accès'),make('div',{},form,title(t('Codes créés'),'h3'),records));
+  void renderRecords();
+}
+
 function render() {
   stopCourseBackdrop?.();
   stopCourseBackdrop=null;
@@ -441,8 +541,9 @@ function render() {
   account.replaceChildren();
   workspace.replaceChildren();
   if(!api.identity)return;
-  account.append(make('span',{class:'quiet',text:demo?t('Démonstration locale'):isAdmin()?t('Espace professeur'):t('Espace élèves')}),
-    button(t('Déconnexion'),()=>{if(acceptableChange())logout();},{class:'plain'}));
+  account.append(...[make('span',{class:'quiet',text:demo?t('Démonstration locale'):isAdmin()?t('Espace professeur'):t('Espace élèves')}),
+    state.accessManagement?button(t('Gérer les codes d’accès'),manageAccess):null,
+    button(t('Déconnexion'),()=>{if(acceptableChange())logout();},{class:'plain'})].filter(Boolean));
   const nav=make('nav',{'aria-label':t('Liste des cours')},[...state.courses]
     .sort((a,b)=>b.date.localeCompare(a.date)).map(c=>{
       const b=button('',()=>choose(c.id),{'aria-current':String(c.id===selected&&!draft)});
@@ -936,6 +1037,8 @@ function renderEditCourse(c) {
       label(t('Date du cours'),make('input',{type:'date',value:c.date,oninput:e=>c.date=e.target.value,required:true})),
       textarea(t('Notes du professeur'),c.note,value=>c.note=value,{maxLength:8000}),
       editAssetField(t('Flyer du cours'),'image/jpeg,image/png,image/webp,image/gif','image',c.flyer,value=>c.flyer=value)),
+    state.accessManagement?accessChoices(Object.entries(accessGroups).map(([id,name])=>[id,t(name)]),c.groups??[],
+      value=>c.groups=value,t('Groupes de cours')):null,
     details(t('Ressources du cours'),resourceEditor(c.resources)),
     details(t('Diaporama des cours en ligne'),slideEditor(c.slides),
       button(t('Prévisualiser le diaporama'),()=>lessonSlides(c)))),
@@ -1082,6 +1185,7 @@ languageSelect.addEventListener('change',()=>{
   render();
 });
 mountHero($('.gate-hero'));
+$('#public-access-request').addEventListener('click',requestAccess);
 $('#public-zoom').addEventListener('click',showZoomReel);
 const loginForm=$('#login-form');
 if (window.CHE_WAITING_FOR_SERVER === true && !demo) {

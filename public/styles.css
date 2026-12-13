@@ -611,3 +611,17 @@ dialog .slide-with-media { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2f
   .head-inner > .language-picker { order: 1; margin-left: auto; }
   .head-inner > :is(.public-access, #account) { order: 2; }
 }
+
+.access-request-fields { margin-block: 1rem; }
+.access-instructions { margin-block: .85rem; }
+.access-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem 1rem;
+  margin-block: .75rem;
+  padding: .65rem .85rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.access-choices legend { padding-inline: .3rem; font-weight: 650; }
+#modal-body form > .tools { margin-block: .85rem; }

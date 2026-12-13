@@ -1,4 +1,4 @@
-import { t } from './i18n.js?v=dupliquer';
+import { t } from './i18n.js?v=acces';
 export const uid=()=>crypto.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2);
 const core={version:1,courses:[],assets:{},comments:{}};
 export const defaultSlides=[
@@ -54,6 +54,9 @@ export class OnlineApi {
   }
   logout(){this.identity=null;writeSession('che.identity',null);}
   state(){return this.request('state');}
+  accessCodes(){return this.request('access-codes');}
+  createAccessCode(body){return this.request('access-codes',{method:'POST',body});}
+  revokeAccessCode(id){return this.request('access-codes/'+encodeURIComponent(id),{method:'PUT'});}
   asset(id){return this.request('media/'+encodeURIComponent(id));}
   save(course){return this.request('courses/'+course.id,{method:'PUT',body:course});}
   comment(id,data){return this.request('courses/'+id+'/comments',{method:'POST',body:data});}
