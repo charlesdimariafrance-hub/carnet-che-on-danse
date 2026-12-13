@@ -1,4 +1,10 @@
 const messages = {
+  "Dupliquer": ["Duplicar","Duplicate"],
+  "Dupliquer le morceau": ["Duplicar la pista","Duplicate the track"],
+  "Cours de destination": ["Clase de destino","Destination class"],
+  "Lecteur de destination": ["Reproductor de destino","Destination player"],
+  "Morceau dupliqué dans le brouillon. Enregistre le cours.": ["Pista duplicada en el borrador. Guardá la clase.","Track duplicated in the draft. Save the class."],
+  "Morceau dupliqué dans le cours choisi.": ["Pista duplicada en la clase elegida.","Track duplicated in the selected class."],
   "Le carnet de cours · Che, on danse !": ["El cuaderno de clases · Che, on danse !","The class notebook · Che, on danse !"],
   "Les cours de danse de Che, on danse !": ["Las clases de danza de Che, on danse !","Dance classes by Che, on danse !"],
   "Danses traditionnelles françaises": ["Danzas tradicionales francesas","Traditional French dances"],

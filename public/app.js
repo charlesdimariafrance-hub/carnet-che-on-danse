@@ -1,9 +1,9 @@
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=langues';
-import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=lecture';
-import {OnlineApi, DemoApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=langues';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=dupliquer';
+import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=dupliquer';
+import {OnlineApi, DemoApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=dupliquer';
 
-import { mapOrigin } from './map-origin.js?v=langues';
-import { mountHero } from './hero.js?v=langues';
+import { mapOrigin } from './map-origin.js?v=dupliquer';
+import { mountHero } from './hero.js?v=dupliquer';
 
 const $=(selector,root=document)=>root.querySelector(selector);
 const demo=previewMode(), api=demo?new DemoApi():new OnlineApi();
@@ -644,6 +644,57 @@ function renderPlayer(key,list,editing=false) {
     list.map((entry,i)=>renderTrack(key,list,entry,i,editing)),
     list.length?null:quiet(t('Aucun morceau dans ce lecteur.')));
 }
+function duplicateTrack(item, sourcePlayer) {
+  const source = course();
+  const otherCourses = state.courses
+    .filter(record => record.id !== source.id)
+    .sort((a,b) => b.date.localeCompare(a.date));
+  const destination = make('select', {}, [source,...otherCourses].map(record => make('option', {
+    value:record.id, text:[formatDate(record.date),record.title || t('Nouveau cours')].join(' · ')
+  })));
+  const player = make('select', {},
+    make('option',{value:'students',text:t('Lecteur des élèves'),selected:sourcePlayer==='show'}),
+    make('option',{value:'show',text:t('Lecteur de représentation'),selected:sourcePlayer==='students'}));
+  const feedback = make('p',{class:'note',role:'status'});
+  const submit = button(t('Dupliquer'), async () => {
+    if(busy)return;
+    const sameCourse = destination.value===source.id;
+    const target = sameCourse ? draft : structuredClone(state.courses.find(record => record.id===destination.value));
+    const list = target?.players[player.value];
+    if(!list)return;
+    if(list.length>=100){
+      feedback.textContent=t('Cette liste contient déjà 100 morceaux.');
+      return;
+    }
+    list.push({...structuredClone(item),id:uid()});
+    if(sameCourse){
+      closeModal();
+      render();
+      notify(t('Morceau dupliqué dans le brouillon. Enregistre le cours.'));
+      return;
+    }
+    busy=true;
+    submit.disabled=true;
+    try{
+      const saved=await api.save(target);
+      const index=state.courses.findIndex(record=>record.id===saved.id);
+      if(index>=0)state.courses[index]=saved;
+      closeModal();
+      render();
+      notify(t('Morceau dupliqué dans le cours choisi.'));
+    }catch(error){
+      if(error.status===401) handle(error);
+      else feedback.textContent=error.message || t('Cette action n’a pas pu aboutir.');
+    }finally{
+      busy=false;
+      submit.disabled=false;
+    }
+  },{class:'primary'});
+  openModal(t('Dupliquer le morceau'),make('div',{},quiet(itemTitle(item)),
+    make('div',{class:'field-grid'},label(t('Cours de destination'),destination),
+      label(t('Lecteur de destination'),player)),feedback,wrap(submit)));
+}
+
 function renderTrack(key,list,item,index,editing) {
   const duration=trackDuration(item);
   const canvas=make('canvas',{class:'wave',tabIndex:0,role:'slider','aria-label':t('Position dans ')+itemTitle(item),
@@ -685,7 +736,7 @@ function renderTrack(key,list,item,index,editing) {
     }});
   const rowTitle=make('div',{class:'header-row track-head'},
     make('div',{class:'track-title'},make('span',{class:'track-number',text:String(index+1).padStart(2,'0')}),title(itemTitle(item),'h3')),
-    editing?wrap(numberEdit,button(t('Retirer'),()=>{list.splice(index,1);desk.stop();render();})):
+    editing?wrap(numberEdit,button(t('Dupliquer'),()=>duplicateTrack(item,key),{'aria-haspopup':'dialog'}),button(t('Retirer'),()=>{list.splice(index,1);desk.stop();render();})):
       key==='students'?make('span',{class:'sequence-label',text:item.used?t('Utilisé en cours'):t('Prévu, non utilisé')}):null);
   const markers=[...item.markers].sort((a,b)=>a.at-b.at);
   const markerLine=markers.length?wrap(markers.map((mark,i)=>button(t('Repère ')+(i+1)+' · '+(mark.label||clock(mark.at,true)),()=>{

@@ -1,8 +1,8 @@
-import { t } from './i18n.js?v=langues';
+import { t } from './i18n.js?v=dupliquer';
 // Points représentatifs des régions métropolitaines, calculés à l’intérieur
 // des contours IGN Admin Express simplifiés :
 // https://github.com/gregoiredavid/france-geojson/blob/master/regions-version-simplifiee.geojson
-// Pour le Berry historique, le repère correspond à Bourges.
+// Le Berry est repéré à Bourges, et la vallée d’Ossau à Laruns.
 const regionPoints = [
   ["Île-de-France", [48.675, 2.5311]],
   ["Centre-Val de Loire", [47.6428, 1.7165]],
@@ -17,7 +17,8 @@ const regionPoints = [
   ["Auvergne-Rhône-Alpes", [45.4491, 4.8041]],
   ["Provence-Alpes-Côte d'Azur", [44.0781, 6.2296]],
   ["Corse", [42.1762, 9.0711]],
-  ["Berry", [47.078, 2.3983]]
+  ["Berry", [47.078, 2.3983]],
+  ["Vallée d'Ossau", [42.987644, -0.426274]]
 ];
 const plain = value => String(value || '').normalize('NFD').replace(/\p{Diacritic}/gu,'')
   .toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
