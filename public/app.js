@@ -1,10 +1,10 @@
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=visite';
-import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=visite';
-import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=visite';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=ressources';
+import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=ressources';
+import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=ressources';
 
-import { mapOrigin } from './map-origin.js?v=visite';
-import { mountHero } from './hero.js?v=visite';
-import { hasVisited, resumeVisit, startVisit, finishVisit, visitPhase, narrate, stopNarration } from './tour.js?v=visite';
+import { mapOrigin } from './map-origin.js?v=ressources';
+import { mountHero } from './hero.js?v=ressources';
+import { hasVisited, resumeVisit, startVisit, finishVisit, visitPhase, narrate, stopNarration } from './tour.js?v=ressources';
 
 const $=(selector,root=document)=>root.querySelector(selector);
 const demo=previewMode();
@@ -17,7 +17,7 @@ const tourPanel=$('#tour-panel');
 const tourGroups=$('#tour-groups');
 const modal=$('#modal'), modalBody=$('#modal-body');
 const labels={get students(){return t('Lecteur des élèves');},get show(){return t('Lecteur de représentation');}};
-const kinds={get video(){return t('Vidéo');},get image(){return t('Image ou costume');},get pdf(){return t('PDF ou livre');},get link(){return t('Lien');}};
+const kinds={get video(){return t('Vidéo');},get image(){return t('Image ou costume');},get pdf(){return t('PDF ou livre');},get link(){return t('Lien');},get diagram(){return t('Cinétique et Laban');}};
 const toolsText={get scratch(){return 'Scratch';},get echo(){return t('Écho court');},get filter(){return t('Filtre passe-bas');}};
 const notifyNode=$('#notice');
 let state={assets:{},courses:[],comments:{}}, selected='', draft=null, noticeTimer=0, busy=false;
@@ -273,7 +273,8 @@ const trackResourceGroups={
   video:{get label(){return t('Vidéos');},get empty(){return t('Aucune vidéo associée à ce morceau.');}},
   image:{get label(){return t('Images');},get empty(){return t('Aucune photo ou image de costume associée à ce morceau.');}},
   pdf:{get label(){return t('Livres et PDF');},get empty(){return t('Aucun livre ou PDF associé à ce morceau.');}},
-  link:{get label(){return t('Liens');},get empty(){return t('Aucun lien associé à ce morceau.');}}
+  link:{get label(){return t('Liens');},get empty(){return t('Aucun lien associé à ce morceau.');}},
+  diagram:{get label(){return t('Cinétique et Laban');},get empty(){return t('Le lien du diagramme sera ajouté par le professeur.');}}
 };
 function trackResources(item,kind) {
   const group=trackResourceGroups[kind];
@@ -315,11 +316,12 @@ function slideVideo(url,name) {
   }
   return null;
 }
-function showZoomReel() {
+function showZoomReel({guided=false}={}) {
   const video=make('video',{
     class:'zoom-reel',
     src:'presentation/cours-zoom.mp4?v=gavotte',
-    controls:true,
+    controls:!guided,
+    muted:guided,
     playsInline:true,
     'aria-label':t('Présentation des cours de danse sur Zoom'),
   });
@@ -337,6 +339,7 @@ function showZoomReel() {
     make('div',{class:'zoom-actions'},contact,coursePage));
   openModal(heading,make('div',{class:'zoom-presentation'},
     make('div',{class:'zoom-screen'},video),details));
+  if(guided){contact.inert=true;coursePage.inert=true;}
   video.play().catch(()=>{});
 }
 
@@ -448,8 +451,8 @@ const tourScenes=[
   ['Les codes d’accès','Un code peut ouvrir un cours, plusieurs groupes ou tout le Carnet. Pour demander un code, choisis ton groupe et contacte Charles sur WhatsApp. Le professeur confirme le paiement et envoie le code.'],
   ['La fiche d’un cours','Chaque cours rassemble les danses travaillées. La liste des danses permet de retrouver le morceau correspondant dans le lecteur. Tu peux passer d’un cours à l’autre depuis la liste.'],
   ['Le lecteur des élèves','Le lecteur des élèves permet d’écouter un morceau ou d’enchaîner le programme du cours. La barre sonore sert à se déplacer dans le morceau. Le décompte de cinq secondes est facultatif.'],
-  ['Les repères, la carte et les ressources','Les repères permettent de reprendre à un endroit précis, ou de répéter un passage en boucle. La carte situe la danse. Selon le cours, tu trouveras aussi des vidéos, des images et des documents.'],
-  ['Les notes et les cours en ligne','Les notes du cours aident à reprendre les pas vus en classe. Le bouton sur les cours en ligne donne des informations sur les séances Zoom. Le lien WhatsApp permet de joindre Charles.'],
+  ['Les repères, la carte et les ressources','Les repères permettent de répéter un passage en boucle. Pour les danses de la Renaissance, tu peux écouter l’air, regarder la danse et lire le passage d’Arbeau. Le bouton Cinétique et Laban ouvre le diagramme quand le professeur a ajouté son lien.'],
+  ['Les notes et les cours en ligne','Voici le bouton Infos sur les cours en ligne. Il ouvre la vidéo de présentation des séances sur Zoom. Sous la vidéo, le lien de réservation mène à la page des cours et le bouton WhatsApp permet de joindre Charles.'],
   ['Le lecteur de représentation','Le lecteur de représentation sert à préparer l’ordre et les raccords entre les morceaux. Dans un instant, tu pourras essayer les commandes et changer de groupe pendant une minute.'],
   ['À toi d’essayer','Tu peux maintenant choisir un groupe, lancer une piste, ouvrir la carte ou essayer une boucle. Il te reste une minute.']
 ];
@@ -462,7 +465,8 @@ function renderTourGroups(){
       const open=()=>{tourGroup=id;choose('tour-'+id);};
       return tourStage===8?button(t(name),open,{'aria-pressed':String(id===tourGroup)}):
         make('p',{class:'tour-drawer',text:t(name)});
-    })),tourStage===2?quiet(t('Une formule mensuelle est proposée à 3 000 ARS en Argentine et à 2 USD depuis l’étranger.')):null);
+    })));
+  if(tourStage===2)tourGroups.append(quiet(t('Deux mois coûtent 3 000 ARS en Argentine et 2 USD depuis l’étranger.')));
 }
 
 function closeTour(){
@@ -482,8 +486,7 @@ function repeatTourNarration(){
     tourMuted=true;
     voice.setAttribute('aria-pressed','true');
   };
-  const locale=document.documentElement.lang==='es'?'es-AR':interfaceLocale();
-  if(!narrate(t(tourScenes[tourStage][1]),locale,unavailable))unavailable();
+  if(!narrate(currentLanguage(),tourStage,unavailable))unavailable();
 }
 
 function updateTour(){
@@ -493,19 +496,23 @@ function updateTour(){
   const secondsLeft=Math.ceil(phase.remaining/1000);
   $('#tour-clock').textContent=String(Math.floor(secondsLeft/60))+':'+String(secondsLeft%60).padStart(2,'0');
   if(phase.stage===tourStage)return;
+  if(tourStage===6)closeModal();
   tourStage=phase.stage;
   const [heading,description]=tourScenes[tourStage];
   $('#tour-step').textContent=t(heading);
   $('#tour-description').textContent=t(description);
   if(tourStage===3){tourGroup='brunch';selected='tour-brunch';}
-  if(tourStage===5){tourGroup='lycee';selected='tour-lycee';}
+  if(tourStage===5){tourGroup='renaissance';selected='tour-renaissance';}
   if(tourStage===8){tourGroup='renaissance';selected='tour-renaissance';}
   render();
   repeatTourNarration();
   const target=['.gate-intro','#tour-groups','#tour-groups','.course-banner',
-    '#workspace .player','#workspace .track','#tour-course-notes','#tour-show','#workspace .player'][tourStage];
+    '#workspace .player','#workspace .track-resources','.course-banner','#tour-show','#workspace .player'][tourStage];
   requestAnimationFrame(()=>$(target)?.scrollIntoView({block:'start',
     behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}));
+  if(tourStage===6)setTimeout(()=>{
+    if(tourStage===6)showZoomReel({guided:true});
+  },850);
 }
 
 async function enterTour(){
@@ -517,7 +524,7 @@ async function enterTour(){
   $('.public-access').inert=true;
   $('#account').inert=true;
   $('#login').inert=true;
-  $('#tour-voice').hidden=!window.speechSynthesis;
+  $('#tour-voice').hidden=!window.Audio;
   await refresh();
   updateTour();
   tourTimer=setInterval(updateTour,250);
@@ -564,14 +571,14 @@ function requestAccess() {
     instructions.replaceChildren(local
       ? make('span',{},t('Virement de 3 000 ARS à l’alias '),make('strong',{text:'cheondan'}),t('. Envoie ton justificatif sur WhatsApp.'))
       : t('Depuis l’étranger, demande sur WhatsApp comment régler les 2 USD.'));
-    const request=t('Bonjour ! Je souhaite un accès d’un mois à ce groupe du Carnet : ') + t(accessGroups[group.value]) + '. ';
+    const request=t('Bonjour ! Je souhaite un accès de deux mois à ce groupe du Carnet : ') + t(accessGroups[group.value]) + '. ';
     const paymentNote=local?t('Je joins mon justificatif de virement de 3 000 ARS.'):t('Comment puis-je régler les 2 USD depuis l’étranger ?');
     contact.href='https://wa.me/5491127723816?text='+encodeURIComponent(request+paymentNote);
   };
   group.onchange=payment.onchange=update;
   update();
   openModal(t('Demander un accès au carnet'),make('div',{},
-    quiet(t('L’abonnement dure un mois à partir de la date convenue après validation du paiement.')),
+    quiet(t('L’abonnement dure deux mois à partir de la date convenue après validation du paiement.')),
     make('div',{class:'field-grid access-request-fields'},label(t('Groupe de cours'),group),label(t('Lieu de paiement'),payment)),
     instructions,wrap(contact)));
 }

@@ -1,4 +1,4 @@
-import { t } from './i18n.js?v=visite';
+import { t } from './i18n.js?v=ressources';
 export const uid=()=>crypto.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2);
 const core={version:1,courses:[],assets:{},comments:{}};
 export const defaultSlides=[
@@ -141,12 +141,32 @@ export function tourApi(){
     course.players.show=course.players.show.map((track,i)=>({...track,title:t(i===0?'Exercice sonore 1':'Exercice sonore 2')}));
     return course;
   });
+  const renaissance=data.courses.find(course=>course.id==='tour-renaissance');
+  const collection=[
+    {id:'ecosse',name:'Branle d’Écosse',duration:61.66,video:'Wb0y4zwCbIk',details:'Arbeau décrit les deux premiers branles d’une suite en mesure binaire légère. Dans le premier, les doubles alternent à gauche et à droite et se terminent par un pied croisé.'},
+    {id:'tourdion',name:'Tourdion',duration:45.79,video:'Em-4fPPsZzo',details:'Quatre pieds en l’air alternés, un saut moyen et une posture. Arbeau donne aussi une variante de marque-pied et marque-talon. La vidéo présente une reconstruction sur un autre air que celui du lecteur.'},
+    {id:'montarde',name:'Branle de la Montarde',duration:30.6,video:'IAWqCufe-yc',details:'Quatre doubles à gauche avec de petits sauts, puis chacun fait son tour. La personne qui mène fait la haye en passant devant les femmes et derrière les hommes, puis rejoint la queue.'}
+  ];
+  renaissance.players.students=collection.map(({id,name,duration,video,details})=>{
+    const resource={id:'tour-'+id,kind:'audio',name,mime:'audio/mpeg',duration};
+    data.assets[resource.id]=resource;
+    return {...newEntry(resource),title:name,details:t(details),resources:[
+      {id:id+'-video',kind:'video',title:name,url:'https://www.youtube.com/watch?v='+video},
+      {id:id+'-book',kind:'pdf',title:'Thoinot Arbeau · Orchésographie (1589)',url:new URL('visite/arbeau.html#'+id,import.meta.url).href}
+    ]};
+  });
+  renaissance.note=t('Écoute les airs de l’Orchésographie et compare-les aux vidéos. Les enregistrements du lecteur sont des réalisations instrumentales de la mélodie notée par Arbeau.');
   return {
     identity:{role:'student'},
     async state(){return structuredClone(data);},
     async asset(id){
       if(id==='exercice-1')return testSound(220,16);
       if(id==='exercice-2')return testSound(294,13);
+      const sample=collection.find(item=>'tour-'+item.id===id);
+      if(sample){
+        const response=await fetch(new URL('visite/audio/'+sample.id+'.mp3',import.meta.url));
+        if(response.ok)return response.blob();
+      }
       throw new Error(t('Fichier indisponible.'));
     }
   };

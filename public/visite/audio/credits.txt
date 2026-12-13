@@ -1,0 +1,10 @@
+Narration préenregistrée pour Che, on danse ! : Kokoro-82M (Apache 2.0).
+Voix féminines : Dora (ES), Siwis (FR), Heart (EN).
+Modèle et voix : https://huggingface.co/hexgrad/Kokoro-82M
+La voix Siwis s’appuie sur le corpus SIWIS (CC BY 4.0).
+https://datashare.ed.ac.uk/handle/10283/2353
+
+Airs : Thoinot Arbeau, Orchésographie, Langres, 1589.
+Branle d’Écosse, Tourdion et Branle de la Montarde : réalisations
+instrumentales originales à partir des mélodies notées dans le traité.
+https://dineth.forodrim.org/orchesographie/orchesographie.html

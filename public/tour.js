@@ -49,28 +49,20 @@ export function finishVisit(visit,local=localStorage,session=sessionStorage){
   try{session.removeItem(sessionKey);}catch{}
 }
 
+let recording;
+let recordingLanguage='';
 export function stopNarration(){
-  window.speechSynthesis?.cancel();
+  recording?.pause();
 }
 
-export function narrate(message,locale,onUnavailable){
+export function narrate(language,stage,onUnavailable){
   stopNarration();
-  if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return false;
-  const speech=new SpeechSynthesisUtterance(message);
-  const voices=window.speechSynthesis.getVoices();
-  const language=locale.split('-')[0].toLowerCase();
-  const available=voices.filter(voice=>voice.lang.toLowerCase().startsWith(language));
-  const matching=available.filter(voice=>voice.lang.toLowerCase()===locale.toLowerCase());
-  const enhanced=voice=>/natural|enhanced|premium|neural/i.test(voice.name);
-  const preferred=matching.find(enhanced)||available.find(enhanced)||matching[0]||available[0];
-  if(voices.length&&!preferred)return false;
-  speech.lang=preferred?.lang||locale;
-  if(preferred)speech.voice=preferred;
-  speech.rate=.92;
-  speech.volume=.85;
-  speech.onerror=event=>{
-    if(event.error!=='canceled'&&event.error!=='interrupted')onUnavailable?.();
-  };
-  window.speechSynthesis.speak(speech);
+  if(!['es','fr','en'].includes(language)||!Number.isInteger(stage)||stage<0||stage>8)return false;
+  if(recordingLanguage!==language){
+    recording=new Audio(new URL('visite/audio/narration-'+language+'.mp3?v=ressources',import.meta.url));
+    recordingLanguage=language;
+  }
+  recording.currentTime=stage*30;
+  recording.play().catch(error=>{if(error.name!=='AbortError')onUnavailable?.();});
   return true;
 }
