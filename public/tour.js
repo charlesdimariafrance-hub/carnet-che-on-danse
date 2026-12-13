@@ -1,14 +1,16 @@
+import { narrationCues } from './tour-cues.js?v=rythme';
+
 const recordKey='che.carnet.visit';
 const sessionKey='che.carnet.visit.session';
 const minute=60_000;
 export const visitDuration=5*minute;
-export const guidedDuration=4*minute;
-const stageDuration=30_000;
+export const guidedDuration=2*minute;
 
-export function visitPhase(startedAt,now=Date.now()){
+export function visitPhase(startedAt,now=Date.now(),language='es'){
   const elapsed=Math.max(0,now-startedAt);
+  const cues=narrationCues[language]||narrationCues.es;
   return {
-    stage:Math.min(8,Math.floor(elapsed/stageDuration)),
+    stage:elapsed>=guidedDuration?8:cues.findLastIndex(cue=>elapsed>=cue),
     remaining:Math.max(0,visitDuration-elapsed),
     interactive:elapsed>=guidedDuration && elapsed<visitDuration
   };
@@ -55,14 +57,23 @@ export function stopNarration(){
   recording?.pause();
 }
 
-export function narrate(language,stage,onUnavailable){
-  stopNarration();
-  if(!['es','fr','en'].includes(language)||!Number.isInteger(stage)||stage<0||stage>8)return false;
+export function narrate(language,elapsed,onUnavailable){
+  if(!Object.hasOwn(narrationCues,language))return false;
+  const offset=elapsed/1000;
+  if(elapsed>=guidedDuration+15000){stopNarration();return true;}
   if(recordingLanguage!==language){
-    recording=new Audio(new URL('visite/audio/narration-'+language+'.mp3?v=ressources',import.meta.url));
+    stopNarration();
+    recording=new Audio(new URL('visite/audio/narration-'+language+'.mp3?v=rythme',import.meta.url));
     recordingLanguage=language;
   }
-  recording.currentTime=stage*30;
-  recording.play().catch(error=>{if(error.name!=='AbortError')onUnavailable?.();});
+  if(Number.isFinite(recording.duration)&&offset>=recording.duration)return true;
+  const paused=recording.paused;
+  if(paused||Math.abs(recording.currentTime-offset)>.9)recording.currentTime=offset;
+  if(paused){
+    const clip=recording;
+    clip.play().catch(error=>{
+      if(clip===recording&&error.name!=='AbortError')onUnavailable?.();
+    });
+  }
   return true;
 }

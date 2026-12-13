@@ -12,10 +12,10 @@ function storage(){
   };
 }
 
-test('the trial unlocks only the last minute and ends at five minutes',()=>{
+test('the trial unlocks for the last three minutes and ends at five minutes',()=>{
   assert.deepEqual(visitPhase(0,0),{stage:0,remaining:300000,interactive:false});
-  assert.deepEqual(visitPhase(0,239999),{stage:7,remaining:60001,interactive:false});
-  assert.deepEqual(visitPhase(0,240000),{stage:8,remaining:60000,interactive:true});
+  assert.deepEqual(visitPhase(0,119999),{stage:7,remaining:180001,interactive:false});
+  assert.deepEqual(visitPhase(0,120000),{stage:8,remaining:180000,interactive:true});
   assert.deepEqual(visitPhase(0,299999),{stage:8,remaining:1,interactive:true});
   assert.deepEqual(visitPhase(0,300000),{stage:8,remaining:0,interactive:false});
 });

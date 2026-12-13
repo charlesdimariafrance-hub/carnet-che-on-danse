@@ -1,4 +1,4 @@
-import { t } from './i18n.js?v=ressources';
+import { t } from './i18n.js?v=rythme';
 export const uid=()=>crypto.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2);
 const core={version:1,courses:[],assets:{},comments:{}};
 export const defaultSlides=[

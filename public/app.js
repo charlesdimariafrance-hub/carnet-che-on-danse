@@ -1,10 +1,10 @@
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=ressources';
-import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=ressources';
-import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=ressources';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=rythme';
+import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=rythme';
+import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=rythme';
 
-import { mapOrigin } from './map-origin.js?v=ressources';
-import { mountHero } from './hero.js?v=ressources';
-import { hasVisited, resumeVisit, startVisit, finishVisit, visitPhase, narrate, stopNarration } from './tour.js?v=ressources';
+import { mapOrigin } from './map-origin.js?v=rythme';
+import { mountHero } from './hero.js?v=rythme';
+import { hasVisited, resumeVisit, startVisit, finishVisit, visitPhase, narrate, stopNarration } from './tour.js?v=rythme';
 
 const $=(selector,root=document)=>root.querySelector(selector);
 const demo=previewMode();
@@ -114,12 +114,24 @@ function choose(id) {
   selected=id;
   render();
 }
-function openNew(){
+function openNew(courseTitle=''){
   if(!acceptableChange())return;
   desk.stop();
-  draft={...newCourse(),date:dateInput()};
+  draft={...newCourse(),date:dateInput(),title:courseTitle};
   render();
   $('#course-title')?.focus();
+}
+function newPlaylist(){
+  const themes=[
+    'Danses circulaires celtiques',
+    'Danses circulaires de Roumanie',
+    'Danses circulaires de Bulgarie',
+    'Danses circulaires sacrées'
+  ];
+  openModal(t('Nouvelle playlist'),wrap(themes.map(theme=>button(t(theme),()=>{
+    closeModal();
+    openNew(t(theme));
+  }))));
 }
 function startEdit() {
   draft=structuredClone(course());
@@ -453,8 +465,8 @@ const tourScenes=[
   ['Le lecteur des élèves','Le lecteur des élèves permet d’écouter un morceau ou d’enchaîner le programme du cours. La barre sonore sert à se déplacer dans le morceau. Le décompte de cinq secondes est facultatif.'],
   ['Les repères, la carte et les ressources','Les repères permettent de répéter un passage en boucle. Pour les danses de la Renaissance, tu peux écouter l’air, regarder la danse et lire le passage d’Arbeau. Le bouton Cinétique et Laban ouvre le diagramme quand le professeur a ajouté son lien.'],
   ['Les notes et les cours en ligne','Voici le bouton Infos sur les cours en ligne. Il ouvre la vidéo de présentation des séances sur Zoom. Sous la vidéo, le lien de réservation mène à la page des cours et le bouton WhatsApp permet de joindre Charles.'],
-  ['Le lecteur de représentation','Le lecteur de représentation sert à préparer l’ordre et les raccords entre les morceaux. Dans un instant, tu pourras essayer les commandes et changer de groupe pendant une minute.'],
-  ['À toi d’essayer','Tu peux maintenant choisir un groupe, lancer une piste, ouvrir la carte ou essayer une boucle. Il te reste une minute.']
+  ['Le lecteur de représentation','Le lecteur de représentation sert à préparer l’ordre et les raccords entre les morceaux. Dans un instant, tu pourras essayer les commandes et changer de groupe pendant trois minutes.'],
+  ['À toi d’essayer','Tu peux maintenant choisir un groupe, lancer une piste, ouvrir la carte ou essayer une boucle. Tu as trois minutes.']
 ];
 
 function renderTourGroups(){
@@ -486,13 +498,13 @@ function repeatTourNarration(){
     tourMuted=true;
     voice.setAttribute('aria-pressed','true');
   };
-  if(!narrate(currentLanguage(),tourStage,unavailable))unavailable();
+  if(!narrate(currentLanguage(),Math.max(0,Date.now()-tour.startedAt),unavailable))unavailable();
 }
 
 function updateTour(){
   if(!tour)return;
   if(!resumeVisit()){closeTour();return;}
-  const phase=visitPhase(tour.startedAt);
+  const phase=visitPhase(tour.startedAt,Date.now(),currentLanguage());
   const secondsLeft=Math.ceil(phase.remaining/1000);
   $('#tour-clock').textContent=String(Math.floor(secondsLeft/60))+':'+String(secondsLeft%60).padStart(2,'0');
   if(phase.stage===tourStage)return;
@@ -553,7 +565,7 @@ function tourOffer(){
     }
   },{class:'primary'});
   openModal(t('Visite de cinq minutes'),make('div',{},
-    quiet(t('Quatre minutes de visite commentée, puis une minute pour essayer les boutons. Une visite par navigateur.')),
+    quiet(t('Deux minutes de visite commentée, puis trois minutes pour essayer les boutons. Une visite par navigateur.')),
     problem,wrap(start)));
 }
 
@@ -685,13 +697,15 @@ function render() {
       b.append(make('span',{class:'date',text:formatDate(c.date)}),make('span',{class:'course-nav-title',text:c.title}));
       return b;
     }));
-  const sidebar=make('aside',{class:'sidebar'},title(t('Les cours')),nav,isAdmin()?button(t('Nouveau cours'),openNew,{class:'primary'}):null);
+  const sidebar=make('aside',{class:'sidebar'},title(t('Les cours')),nav,isAdmin()?wrap(
+    button(t('Nouveau cours'),()=>openNew(),{class:'primary'}),
+    button(t('Nouvelle playlist'),newPlaylist)):null);
   const main=make('section',{class:'workspace-main'});
   const c=course();
   if(c){
     main.append(...(draft?renderEditCourse(c):renderCourse(c)).filter(Boolean));
   }else main.append(make('div',{class:'paper empty-carnet'},title(t('Carnet de cours'),'h1'),quiet(t('Aucun cours enregistré pour le moment.')),
-    isAdmin()?button(t('Créer un cours'),openNew,{class:'primary'}):null));
+    isAdmin()?button(t('Créer un cours'),()=>openNew(),{class:'primary'}):null));
   workspace.append(make('div',{class:'layout'},sidebar,main));
   const banner=$('.course-banner',main);
   if(banner)stopCourseBackdrop=mountHero(banner);
@@ -1321,10 +1335,15 @@ languageSelect.addEventListener('change',()=>{
   if(tour){
     api=tourApi();
     void refresh().then(()=>{
-      const [heading,description]=tourScenes[tourStage];
-      $('#tour-step').textContent=t(heading);
-      $('#tour-description').textContent=t(description);
-      repeatTourNarration();
+      const previous=tourStage;
+      updateTour();
+      if(previous===tourStage){
+        const [heading,description]=tourScenes[tourStage];
+        $('#tour-step').textContent=t(heading);
+        $('#tour-description').textContent=t(description);
+        if(tourStage===6)setTimeout(()=>{if(tourStage===6)showZoomReel({guided:true});},100);
+        repeatTourNarration();
+      }
     });
   }else render();
 });
@@ -1340,7 +1359,7 @@ window.addEventListener('storage',()=>{if(tour)updateTour();});
 document.addEventListener('visibilitychange',()=>{
   if(!tour)return;
   if(document.hidden)stopNarration();
-  else updateTour();
+  else {updateTour();if(resumeVisit())repeatTourNarration();}
 });
 mountHero($('.gate-hero'));
 $('#public-access-request').addEventListener('click',requestAccess);
