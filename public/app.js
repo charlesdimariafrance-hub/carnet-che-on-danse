@@ -1,6 +1,6 @@
 import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=rythme';
-import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=rythme';
-import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=rythme';
+import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=transport';
+import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=transport';
 
 import { mapOrigin } from './map-origin.js?v=rythme';
 import { mountHero } from './hero.js?v=rythme';
@@ -29,7 +29,7 @@ let controls=new Map(), statusFields=new Map();
 const cursors=new Map(), waveforms=new Map(), playbackOptions={
   students:{enabled:false,audible:true},show:{enabled:false,audible:true}
 };
-const desk=new AudioDesk(id=>api.asset(id),id=>state.assets[id]?.duration||0,showPlaying);
+const desk=new AudioDesk((id,signal)=>api.asset(id,signal),id=>state.assets[id]?.duration||0,showPlaying);
 
 function make(tag, props={}, ...children) {
   const node=document.createElement(tag);
@@ -85,6 +85,7 @@ const course=()=>draft||state.courses.find(c=>c.id===selected);
 const playerSettings=(key,useCountdown=true)=>({count:useCountdown&&playbackOptions[key].enabled?5:0,audible:playbackOptions[key].audible});
 const trackDuration=item=>state.assets[item.asset]?.duration||0;
 const cursorOf=item=>cursors.get(item.id)??item.start??0;
+const currentPosition=(key,item)=>desk.position(key,item.id)??cursorOf(item);
 const hasUnsaved=()=>draft&&JSON.stringify(draft)!==JSON.stringify(state.courses.find(c=>c.id===draft.id));
 const acceptableChange=()=>!hasUnsaved()||window.confirm(t('Quitter ce brouillon ? Les modifications de cette fiche ne seront pas enregistrées.'));
 const dateInput=()=>new Date().toLocaleDateString('sv-SE');
@@ -833,12 +834,22 @@ function updateCursor(u,timePosition) {
   u.canvas.setAttribute('aria-valuenow',String(Math.round(timePosition*100)/100));
   u.time.textContent=clock(timePosition)+' / '+clock(duration);
 }
+function pauseButton(key) {
+  return button(t('Pause'),()=>desk.togglePause(key),{disabled:true});
+}
+function updatePauseButton(control,enabled) {
+  if(!control)return;
+  control.disabled=!enabled||Boolean(desk.transportChange);
+  const caption=t(enabled&&desk.paused?'Reprendre':'Pause');
+  if(control.textContent!==caption)control.textContent=caption;
+}
 function showPlaying(event) {
   lastPlayback=event;
-  for(const [key,output] of statusFields){
+  for(const [key,{output,pause}] of statusFields){
     const text=event.player===key?event.message:event.player?'':event.message||'';
     if(output.textContent!==text)output.textContent=text;
     output.dataset.count=String(Boolean(event.countdown&&event.player===key));
+    updatePauseButton(pause,event.player===key&&desk.transportReady);
   }
   const active=new Map((event.active||[]).map(row=>[row.id,row.time]));
   for(const [id,jump] of courseTracks){
@@ -851,9 +862,10 @@ function showPlaying(event) {
     const progress=u.entry.id===event.entryId&&!event.active?.length?event.message||'':'';
     if(u.progress.textContent!==progress)u.progress.textContent=progress;
     const isCurrent=now!==undefined&&u.key===event.player;
+    updatePauseButton(u.pause,u.key===event.player&&desk.transportReady&&(isCurrent||u.entry.id===event.entryId));
     u.card.classList.toggle('playing',isCurrent);
     if(isCurrent){
-      if(!waveforms.has(u.entry.asset)&&!state.assets[u.entry.asset]?.peaks)Promise.resolve(waveFor(u.entry)).catch(()=>{});
+      if(!u.wasPlaying&&!waveforms.has(u.entry.asset)&&!state.assets[u.entry.asset]?.peaks)void waveFor(u.entry).catch(()=>{});
       updateCursor(u,now);
     }else if(u.wasPlaying){
       updateCursor(u,cursorOf(u.entry));
@@ -879,11 +891,13 @@ function previewTransition(key,list,index) {
 }
 function renderPlayer(key,list,editing=false) {
   const output=make('p',{class:'play-status',role:'status'});
-  statusFields.set(key,output);
+  const pause=isAdmin()?pauseButton(key):null;
+  statusFields.set(key,{output,pause});
   const head=make('div',{class:'player-header'},make('div',{class:'header-row'},title(labels[key]),
     make('span',{class:'quiet',text:list.length+(list.length===1?t(' morceau'):t(' morceaux'))})),
     make('div',{class:'player-toolbar tools'},
       button(t('Tout lire'),()=>desk.play(key,list,playerSettings(key)),{class:'primary',disabled:!list.length}),
+      pause,
       button(t('Arrêter'),()=>desk.stop(t('Lecture arrêtée.')),{disabled:!list.length}),
       check(t('Décompte de 5 s'),playbackOptions[key].enabled,value=>playbackOptions[key].enabled=value),
       check(t('Décompte sonore'),playbackOptions[key].audible,value=>playbackOptions[key].audible=value)),output);
@@ -894,6 +908,25 @@ function renderPlayer(key,list,editing=false) {
   return make('section',{class:'player','aria-label':labels[key]},head,
     list.map((entry,i)=>renderTrack(key,list,entry,i,editing)),
     list.length?null:quiet(t('Aucun morceau dans ce lecteur.')));
+}
+function addTrackMarker(item,position) {
+  const at=Math.round(position*100)/100;
+  if(item.markers.length>=200){notify(t('Cette piste a déjà 200 repères.'));return false;}
+  if(item.markers.some(mark=>Math.abs(mark.at-at)<.02)){notify(t('Il y a déjà un repère à cet endroit.'));return false;}
+  item.markers.push({id:uid(),at,label:'',note:''});
+  return true;
+}
+function placeTrackBar(key,item,insideEditor=false) {
+  const position=currentPosition(key,item);
+  const nextDraft=draft??structuredClone(course());
+  const target=nextDraft.players[key].find(entry=>entry.id===item.id);
+  if(!target||!addTrackMarker(target,position))return;
+  draft=nextDraft;
+  render();
+  const updated=controls.get(item.id);
+  if(insideEditor&&updated?.barDetails)updated.barDetails.open=true;
+  updated?.addBar?.focus({preventScroll:true});
+  notify(t('Barre ajoutée à ')+clock(position,true)+t('. Enregistre le cours pour la conserver.'));
 }
 function duplicateTrack(item, sourcePlayer) {
   const source = course();
@@ -954,7 +987,10 @@ function renderTrack(key,list,item,index,editing) {
   const line=make('div',{class:'playline'});
   const card=make('article',{class:'track',tabIndex:-1});
   const progress=make('p',{class:'track-progress',role:'status'});
-  const ui={canvas,time,line,card,progress,entry:item,key,wasPlaying:false};
+  const teacher=isAdmin();
+  const pause=teacher?pauseButton(key):null;
+  const addBar=teacher?button(t('Poser une barre'),()=>placeTrackBar(key,item)):null;
+  const ui={canvas,time,line,card,progress,entry:item,key,pause,addBar,wasPlaying:false};
   controls.set(item.id,ui);
   const waveform=button(t('Afficher la forme d’onde'),async()=>{
     waveform.disabled=true;
@@ -991,12 +1027,18 @@ function renderTrack(key,list,item,index,editing) {
       key==='students'?make('span',{class:'sequence-label',text:item.used?t('Utilisé en cours'):t('Prévu, non utilisé')}):null);
   const markers=[...item.markers].sort((a,b)=>a.at-b.at);
   const markerLine=markers.length?wrap(markers.map((mark,i)=>button(t('Repère ')+(i+1)+' · '+(mark.label||clock(mark.at,true)),()=>{
+    if(teacher){setCursor(mark.at);playFrom(key,item,mark.at);return;}
     const panel=make('div',{},quiet(clock(mark.at,true)),mark.note?make('p',{class:'session-note',text:mark.note}):null,
       wrap(button(t('Lire depuis ce repère'),()=>{closeModal();setCursor(mark.at);playFrom(key,item,mark.at);},{class:'primary'}),
       button(t('Placer le curseur ici'),()=>{setCursor(mark.at);closeModal();})));
     openModal(mark.label||t('Repère ')+(i+1),panel);
   },{class:'mark',title:mark.note||mark.label||clock(mark.at,true)}))):null;
   const start=button(t('Lire'),()=>playFrom(key,item,cursorOf(item),true),{class:'primary'});
+  const restart=teacher?button(t('Repartir du début'),()=>{
+    const beginning=item.start??0;
+    setCursor(beginning);
+    playFrom(key,item,beginning);
+  }):null;
   const loops=make('details',{},make('summary',{text:t('Boucle entre deux points')}),loopEditor(key,item,markers));
   const resourceButtons=make('div',{class:'tools track-resources',role:'group','aria-label':t('Ressources de ')+itemTitle(item)},
     button(t('Carte de France'),()=>place(item),{'aria-haspopup':'dialog'}),
@@ -1004,16 +1046,15 @@ function renderTrack(key,list,item,index,editing) {
       .filter(([kind])=>kind!=='link'||item.resources.some(resource=>resource.kind==='link'))
       .map(([kind,{label}])=>button(label,()=>trackResources(item,kind),{'aria-haspopup':'dialog'})));
   card.append(...[rowTitle,make('div',{class:'plot'},canvas,line),
-    wrap(start,button(t('Arrêter'),()=>desk.stop(t('Lecture arrêtée.'))),time,waveform,
+    wrap(start,pause,restart,button(t('Arrêter'),()=>desk.stop(t('Lecture arrêtée.'))),addBar,time,waveform,
       markers.length?button(t('Lire au repère suivant'),()=>{
-        const active=desk.current?.find(x=>x.id===item.id);
-        const next=markers.find(x=>x.at>(active?.time??cursorOf(item))+.025);
+        const next=markers.find(x=>x.at>currentPosition(key,item)+.025);
         if(next){setCursor(next.at);playFrom(key,item,next.at);}
         else notify(t('Tu es au dernier repère.'));
       }):null),
     progress,markerLine,loops,item.details?make('p',{class:'session-note note',text:item.details}):null,
     resourceButtons,
-    editing?trackEditor(key,list,item,index,setCursor):null].flat(Infinity).filter(Boolean));
+    editing?trackEditor(key,list,item,index,setCursor,ui):null].flat(Infinity).filter(Boolean));
   return card;
 }
 function loopEditor(key,item,markers) {
@@ -1027,8 +1068,8 @@ function loopEditor(key,item,markers) {
   a.oninput=()=>from.value='';
   b.oninput=()=>to.value='';
   return make('div',{},make('div',{class:'field-grid'},label(t('De A'),from),label(t('À B'),to),
-    make('div',{},a,button(t('A au curseur'),()=>{a.value=clock(cursorOf(item),true);from.value='';})),
-    make('div',{},b,button(t('B au curseur'),()=>{b.value=clock(cursorOf(item),true);to.value='';}))),
+    make('div',{},a,button(t('A au curseur'),()=>{a.value=clock(currentPosition(key,item),true);from.value='';})),
+    make('div',{},b,button(t('B au curseur'),()=>{b.value=clock(currentPosition(key,item),true);to.value='';}))),
     make('p',{},button(t('Lancer la boucle'),()=>{
       const start=seconds(a.value),end=seconds(b.value);
       if(start===null||end===null||end<=start)return notify(t('Vérifie les deux bornes de la boucle.'));
@@ -1059,7 +1100,7 @@ function timeField(caption,value,update,opts={}) {
 function details(caption, ...children) {
   return make('details',{class:'edit-fields'},make('summary',{text:caption}),children);
 }
-function trackEditor(key,list,item,index,setCursor) {
+function trackEditor(key,list,item,index,setCursor,ui) {
   const updateClip=()=>{const u=controls.get(item.id);if(u)paint(u);};
   const main=make('div',{class:'field-grid'},
     textField(t('Titre affiché'),item.title,value=>item.title=value,{maxLength:160}),
@@ -1082,14 +1123,7 @@ function trackEditor(key,list,item,index,setCursor) {
         textField(t('Note du repère'),m.note,value=>m.note=value,{maxLength:1000}),
         button(t('Supprimer'),()=>{item.markers=item.markers.filter(x=>x.id!==m.id);refreshMarks();updateClip();})
       ))),
-      button(t('Ajouter un repère au curseur'),()=>{
-        const at=cursorOf(item);
-        if(item.markers.length>=200)return notify(t('Cette piste a déjà 200 repères.'));
-        if(item.markers.some(x=>Math.abs(x.at-at)<.02))return notify(t('Il y a déjà un repère à cet endroit.'));
-        item.markers.push({id:uid(),at,label:'',note:''});
-        refreshMarks();
-        updateClip();
-      })
+      button(t('Ajouter un repère au curseur'),()=>placeTrackBar(key,item,true))
     );
   };
   refreshMarks();
@@ -1108,7 +1142,8 @@ function trackEditor(key,list,item,index,setCursor) {
       check(t('Fondu sortant'),trans.fadeOut,value=>trans.fadeOut=value),
       check(t('Fondu entrant'),trans.fadeIn,value=>trans.fadeIn=value)),
     make('p',{},button(t('Écouter le raccord'),()=>previewTransition(key,list,index)))):null;
-  return [details(t('Réglages du morceau'),main),details(t('Repères et notes'),sectionMarks),
+  ui.barDetails=details(t('Repères et notes'),sectionMarks);
+  return [details(t('Réglages du morceau'),main),ui.barDetails,
     details(t('Vidéos, costumes, livres et liens'),resourceEditor(item.resources)),transition];
 }
 function editAssetField(caption,accept,kind,current,update) {

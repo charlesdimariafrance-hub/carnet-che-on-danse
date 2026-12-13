@@ -58,7 +58,7 @@ export class OnlineApi {
   createAccessCode(body){return this.request('access-codes',{method:'POST',body});}
   updateAccessDate(id,subscriptionStart){return this.request('access-codes/'+encodeURIComponent(id),{method:'PUT',body:{subscriptionStart}});}
   revokeAccessCode(id){return this.request('access-codes/'+encodeURIComponent(id),{method:'PUT'});}
-  asset(id){return this.request('media/'+encodeURIComponent(id));}
+  asset(id,signal){return this.request('media/'+encodeURIComponent(id),{signal});}
   save(course){return this.request('courses/'+course.id,{method:'PUT',body:course});}
   comment(id,data){return this.request('courses/'+id+'/comments',{method:'POST',body:data});}
   upload(file,kind,duration,peaks=''){
