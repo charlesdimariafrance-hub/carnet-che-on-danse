@@ -195,14 +195,14 @@ export class AudioDesk {
       const render=()=>{
         if(generation!==this.generation)return;
         void run();
-        const t=this.context.currentTime-base;
-        const active=rows.filter(row=>row.at<=t && t<row.at+row.length);
-        const countdown=settings.count && t<0?Math.min(settings.count,Math.ceil(-t)):0;
-        this.current=active.map(row=>({id:row.entry.id,time:row.start+t-row.at}));
+        const elapsed=this.context.currentTime-base;
+        const active=rows.filter(row=>row.at<=elapsed && elapsed<row.at+row.length);
+        const countdown=settings.count && elapsed<0?Math.min(settings.count,Math.ceil(-elapsed)):0;
+        this.current=active.map(row=>({id:row.entry.id,time:row.start+elapsed-row.at}));
         this.onState({player,countdown,entryId:this.trackId,active:this.current,
-          message:countdown?t('Départ dans ')+countdown+' s':active.length?t('Lecture en cours'): t<0?t('Prêt…'):t('Chargement de la musique…')});
+          message:countdown?t('Départ dans ')+countdown+' s':active.length?t('Lecture en cours'): elapsed<0?t('Prêt…'):t('Chargement de la musique…')});
         const last=rows[rows.length-1];
-        if(t>last.at+last.length+.05 && next===rows.length && !busy)return this.stop(t('Lecture terminée.'));
+        if(elapsed>last.at+last.length+.05 && next===rows.length && !busy)return this.stop(t('Lecture terminée.'));
         window.requestAnimationFrame(render);
       };
       this.scheduler=window.setInterval(()=>void run(),150);
@@ -326,10 +326,10 @@ export class AudioDesk {
       source.start(at,start);
       const render=()=>{
         if(generation!==this.generation)return;
-        const t=this.context.currentTime-at;
-        const countdown=settings.count && t<0?Math.min(settings.count,Math.ceil(-t)):0;
-        this.onState({player,countdown,entryId:entry.id,active:t<0?[]:[{id:entry.id,time:start+t%(end-start)}],
-          message:countdown?t('Départ dans ')+countdown+' s':t<0?t('Prêt…'):t('Boucle en cours')});
+        const elapsed=this.context.currentTime-at;
+        const countdown=settings.count && elapsed<0?Math.min(settings.count,Math.ceil(-elapsed)):0;
+        this.onState({player,countdown,entryId:entry.id,active:elapsed<0?[]:[{id:entry.id,time:start+elapsed%(end-start)}],
+          message:countdown?t('Départ dans ')+countdown+' s':elapsed<0?t('Prêt…'):t('Boucle en cours')});
         window.requestAnimationFrame(render);
       };
       render();

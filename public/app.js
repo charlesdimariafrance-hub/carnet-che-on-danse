@@ -1,5 +1,5 @@
 import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=langues';
-import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=langues';
+import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=lecture';
 import {OnlineApi, DemoApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=langues';
 
 import { mapOrigin } from './map-origin.js?v=langues';
