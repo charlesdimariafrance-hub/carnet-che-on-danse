@@ -1,4 +1,4 @@
-import { t } from './i18n.js?v=acces';
+import { t } from './i18n.js?v=abonnements';
 const directory = 'accueil/selection/';
 const frames = [
   { video: 'rigodon', position: '58% 49%' },

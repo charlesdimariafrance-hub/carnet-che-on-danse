@@ -1,4 +1,4 @@
-import { t } from './i18n.js?v=acces';
+import { t } from './i18n.js?v=abonnements';
 export const uid=()=>crypto.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2);
 const core={version:1,courses:[],assets:{},comments:{}};
 export const defaultSlides=[
@@ -56,6 +56,7 @@ export class OnlineApi {
   state(){return this.request('state');}
   accessCodes(){return this.request('access-codes');}
   createAccessCode(body){return this.request('access-codes',{method:'POST',body});}
+  updateAccessDate(id,subscriptionStart){return this.request('access-codes/'+encodeURIComponent(id),{method:'PUT',body:{subscriptionStart}});}
   revokeAccessCode(id){return this.request('access-codes/'+encodeURIComponent(id),{method:'PUT'});}
   asset(id){return this.request('media/'+encodeURIComponent(id));}
   save(course){return this.request('courses/'+course.id,{method:'PUT',body:course});}

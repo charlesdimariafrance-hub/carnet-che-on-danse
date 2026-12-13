@@ -1,9 +1,9 @@
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=acces';
-import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=acces';
-import {OnlineApi, DemoApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=acces';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=abonnements';
+import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=abonnements';
+import {OnlineApi, DemoApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=abonnements';
 
-import { mapOrigin } from './map-origin.js?v=acces';
-import { mountHero } from './hero.js?v=acces';
+import { mapOrigin } from './map-origin.js?v=abonnements';
+import { mountHero } from './hero.js?v=abonnements';
 
 const $=(selector,root=document)=>root.querySelector(selector);
 const demo=previewMode(), api=demo?new DemoApi():new OnlineApi();
@@ -455,7 +455,7 @@ function requestAccess() {
   group.onchange=payment.onchange=update;
   update();
   openModal(t('Demander un accès au carnet'),make('div',{},
-    quiet(t('Le code est valable un mois à compter de l’activation, après validation du paiement.')),
+    quiet(t('L’abonnement dure un mois à partir de la date convenue après validation du paiement.')),
     make('div',{class:'field-grid access-request-fields'},label(t('Groupe de cours'),group),label(t('Lieu de paiement'),payment)),
     instructions,wrap(contact)));
 }
@@ -475,7 +475,7 @@ function manageAccess() {
   const name=make('input',{type:'text',required:true,maxLength:120});
   let groups=[],courseIds=[];
   const all=make('input',{type:'checkbox'});
-  const monthly=make('input',{type:'checkbox',checked:true});
+  const start=make('input',{type:'date'});
   const options=Object.entries(accessGroups).map(([id,name])=>[id,t(name)]);
   const courses=[...state.courses].sort((a,b)=>b.date.localeCompare(a.date));
   const allowed=make('div',{},accessChoices(options,[],value=>groups=value,t('Groupes de cours')),
@@ -483,15 +483,21 @@ function manageAccess() {
   all.onchange=()=>allowed.hidden=all.checked;
   const form=make('form',{},label(t('Nom de l’élève ou du groupe'),name),
     make('label',{class:'check'},all,t('Tous les cours')),allowed,
-    make('label',{class:'check'},monthly,t('Valable un mois à partir d’aujourd’hui')),
+    label(t('Début de l’abonnement (facultatif)'),start),
+    quiet(t('Le code reprend le prénom saisi et reste actif jusqu’à sa désactivation manuelle.')),
     wrap(make('button',{type:'submit',class:'primary',text:t('Générer un code')})),output);
-  const formatExpiration=value=>new Intl.DateTimeFormat(interfaceLocale(),{dateStyle:'medium',timeZone:'America/Argentina/Buenos_Aires'}).format(value);
   const renderRecords=async()=>{
     try{
       const rows=await api.accessCodes();
       records.replaceChildren(...(rows.length?rows.map(row=>{
-        const status=row.revoked?t('Désactivé'):row.expiresAt!==null&&row.expiresAt<=Date.now()?t('Expiré'):
-          row.expiresAt===null?t('Sans expiration'):t('Valable jusqu’au ')+formatExpiration(row.expiresAt);
+        const status=row.revoked?t('Désactivé'):t('Actif');
+        const subscriptionStart=make('input',{type:'date',value:row.subscriptionStart??''});
+        const saveDate=button(t('Enregistrer la date'),async()=>{
+          saveDate.disabled=true;
+          try{await api.updateAccessDate(row.id,subscriptionStart.value);notify(t('Date enregistrée.'));}
+          catch(error){handle(error);}
+          finally{saveDate.disabled=false;}
+        });
         const scope=row.all?t('Tous les cours'):[
           ...row.groups.map(id=>t(accessGroups[id])),...row.courseIds.map(id=>courses.find(c=>c.id===id)?.title).filter(Boolean)
         ].join(' · ');
@@ -500,8 +506,9 @@ function manageAccess() {
           try{await api.revokeAccessCode(row.id);await renderRecords();}
           catch(error){handle(error);revoke.disabled=false;}
         });
-        return make('div',{class:'resource-row header-row'},make('div',{},make('strong',{text:row.label}),quiet(scope),quiet(status)),
-          !row.revoked&&(row.expiresAt===null||row.expiresAt>Date.now())?revoke:null);
+        return make('div',{class:'resource-row'},make('div',{class:'header-row'},
+          make('div',{},make('strong',{text:row.label}),quiet(scope),quiet(status)),row.revoked?null:revoke),
+          row.revoked?null:wrap(label(t('Début de l’abonnement (facultatif)'),subscriptionStart),saveDate));
       }):[quiet(t('Aucun code créé.'))]));
     }catch(error){records.replaceChildren(quiet(error.message));if(error.status===401)handle(error);}
   };
@@ -510,7 +517,7 @@ function manageAccess() {
     const submit=form.querySelector('button[type=submit]');
     submit.disabled=true;
     try{
-      const result=await api.createAccessCode({label:name.value,all:all.checked,groups,courseIds,month:monthly.checked});
+      const result=await api.createAccessCode({label:name.value,all:all.checked,groups,courseIds,subscriptionStart:start.value});
       const code=make('input',{type:'text',readOnly:true,value:result.code});
       output.replaceChildren(label(t('Code à transmettre à l’élève'),code),
         quiet(t('Copie le code maintenant. Il ne sera plus affiché après fermeture.')),
@@ -519,6 +526,7 @@ function manageAccess() {
           catch{code.select();}
         }));
       name.value='';
+      start.value='';
       await renderRecords();
     }catch(error){output.replaceChildren(quiet(error.message));if(error.status===401)handle(error);}
     finally{submit.disabled=false;}

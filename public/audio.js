@@ -1,4 +1,4 @@
-import { t } from './i18n.js?v=acces';
+import { t } from './i18n.js?v=abonnements';
 export function seconds(value) {
   if (typeof value === 'number') return Number.isFinite(value) ? Math.max(0,value) : null;
   const raw=String(value??'').trim().replace(',','.');
