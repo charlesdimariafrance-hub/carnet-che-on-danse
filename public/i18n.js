@@ -3,6 +3,7 @@ const messages = {
   "Enregistre le cours pour partager la marque.": ["Guardá la clase para compartir la marca.", "Save the class to share the marker."],
   "Arrêter au repère suivant": ["Finalizar en la marca siguiente", "Stop at the next marker"],
   "Répéter jusqu’au repère suivant": ["Repetir en bucle hasta la marca siguiente", "Loop up to the next marker"],
+  "FIN": ["FIN", "END"],
   "BOUC": ["BUCL", "LOOP"],
   "Tempo indéterminé.": ["No se pudo detectar el tempo.", "Tempo could not be detected."],
   "Vue du signal audio": ["Vista de la señal de audio", "Audio display"],

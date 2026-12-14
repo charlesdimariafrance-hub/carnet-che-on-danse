@@ -1,4 +1,4 @@
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=compact1';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=loop-labels';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
 import {markColors, practiceRange, trackBarSlots} from './practice.js?v=compact1';
 import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=transport';
@@ -1202,7 +1202,7 @@ function renderTrack(key,list,item,index,editing) {
     return disclosure;
   };
   const modes=make('div',{class:'practice-modes'},
-    modeDetail('finish','FIN',t('Arrêter au repère suivant')),
+    modeDetail('finish',t('FIN'),t('Arrêter au repère suivant')),
     modeDetail('loop',t('BOUC'),t('Répéter jusqu’au repère suivant')));
   u.bpmButton=button('BPM',async()=>{
     options.click=!options.click;
