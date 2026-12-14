@@ -1,4 +1,4 @@
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=circle-copy1';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=player-copy1';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
 import {coursePart,courseFields,practiceFields,resourceKindFields,courseWithEdit,visiblePracticeLoop} from './course-edits.js?v=apply1';
 import {coursesByMonth} from './course-menu.js?v=course-menu1';
@@ -969,7 +969,9 @@ async function copyAccessMessage(row,name,courses,startDate,endDate,language,cel
   const addCourse=course=>{
     const title=/^(danzas renacentistas(?: y medievales)?|danses (?:de la renaissance(?: et du moyen âge)?|renaissance et médiévales)|renaissance(?: and medieval)? dances)$/i.test(course.title)
       ?translate('Danses de la Renaissance et du Moyen Âge'):translate(course.title);
-    lines.push('*'+translate('Le carnet du cours du')+' '+displayDate(course.date)+' · '+title+'*');
+    const headingDate=course.date?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const date=headingDate?headingDate.slice(1).reverse().join('/'):displayDate(course.date);
+    lines.push('*Player · '+translate('Cours du')+' '+date+' · '+title+'*');
   };
   const addDates=(from,to)=>lines.push(
     translate('Début de l’accès')+' : '+displayDate(from),
@@ -996,10 +998,17 @@ async function copyAccessMessage(row,name,courses,startDate,endDate,language,cel
   }
   lines.push(translate('Ton code')+' : '+row.code,
     translate('Paiement')+' : '+translate(row.paid?'Payé':'Non confirmé'),
-    '',translate('Tu y trouveras toutes les musiques du cours et des vidéos pour comprendre les danses.'),
-    translate('Selon le cours, tu peux aussi trouver des partitions, des PDF, des extraits de livres, des diagrammes cinétiques, des documents en notation Laban et des informations complémentaires.'),
-    '',translate('Ouvre ce lien et saisis ton code dans l’espace élèves.'),
-    translate('Tu peux saisir le code en majuscules ou en minuscules.'),
+    '',
+    '*'+translate('Dans le Player')+'*',
+    '- '+translate('Toutes les musiques du cours'),
+    '- '+translate('Les vidéos pour comprendre les danses'),
+    '',
+    '*'+translate('Ressources facultatives selon le cours')+'*',
+    ...['Partitions','Documents PDF et extraits de livres','Diagrammes cinétiques',
+      'Documents en notation Laban','Informations complémentaires'].map(item=>'- '+translate(item)),
+    '',
+    '*'+translate('Appuie sur le lien ci-dessous pour ouvrir le Player.')+'*',
+    translate('Dans l’espace élèves, saisis ton code en majuscules ou en minuscules.'),
     'https://cheondanse.com/circle');
   const message=lines.join('\n');
   cell.querySelector('textarea')?.remove();
