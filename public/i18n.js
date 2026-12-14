@@ -1,4 +1,7 @@
 const messages = {
+  "Visite": ["Visita", "Tour"],
+  "Accès": ["Acceso", "Access"],
+  "Cours": ["Clases", "Classes"],
   "Le même code servira pour les classes attribuées à cet élève.": ["El mismo código sirve para las clases asignadas a este alumno.", "This student keeps the same code for each assigned class."],
   "classes attribuées": ["clases asignadas", "assigned classes"],
   "Aucune classe attribuée": ["Sin clases asignadas", "No classes assigned"],

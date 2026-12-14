@@ -7,33 +7,50 @@
 <title>El cuaderno de clases · Che, on danse !</title>
 <link rel="preload" href="cormorant.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="leaflet.css">
-<link rel="stylesheet" href="styles.css?v=trixie-circle1">
+<link rel="stylesheet" href="styles.css?v=trixie-block1">
 <script src="config.js"></script>
 <script src="leaflet.js"></script>
-<script type="module" src="app.js?v=class-access1"></script>
+<script type="module" src="app.js?v=trixie-block1"></script>
 </head>
 <body class="signed-out">
 <header class="site-header">
   <div class="shell head-inner">
     <div class="site-signatures">
       <a href="https://www.cheondanse.com/" class="signature">Che, on danse !</a>
-      <span class="partner-signature" lang="en">Trixie Circle Dance</span>
+      <span class="partner-signature" lang="en">
+        <span class="partner-name">Trixie</span>
+        <span class="partner-discipline">Circle Dance</span>
+      </span>
     </div>
-    <nav class="public-access tools" aria-label="Che, on danse !">
-      <button type="button" id="public-tour" data-i18n="Visite de cinq minutes">Visita de cinco minutos</button>
-      <button type="button" class="primary" id="public-access-request" data-i18n="Demander un accès au carnet">Solicitar acceso al cuaderno</button>
-      <button type="button" id="public-zoom" data-i18n="Infos sur les cours en ligne">Información sobre las clases en línea</button>
-      <a class="button" href="https://wa.me/5491127723816" target="_blank" rel="noopener noreferrer" data-i18n="WhatsApp de Che, on danse !">WhatsApp de Che, on danse !</a>
-    </nav>
-    <div id="account" class="tools"></div>
-    <label class="language-picker">
-      <span data-i18n="Langue">Idioma</span>
-      <select id="site-language">
-        <option value="es" lang="es" selected>Español</option>
-        <option value="fr" lang="fr">Français</option>
-        <option value="en" lang="en">English</option>
-      </select>
-    </label>
+    <div class="header-controls">
+      <nav class="public-access tools" aria-label="Che, on danse !">
+        <button type="button" id="public-tour" data-i18n-label="Visite de cinq minutes">
+          <span class="header-full-label" data-i18n="Visite de cinq minutes">Visita de cinco minutos</span>
+          <span class="header-short-label" data-i18n="Visite">Visita</span>
+        </button>
+        <button type="button" class="primary" id="public-access-request" data-i18n-label="Demander un accès au carnet">
+          <span class="header-full-label" data-i18n="Demander un accès au carnet">Solicitar acceso al cuaderno</span>
+          <span class="header-short-label" data-i18n="Accès">Acceso</span>
+        </button>
+        <button type="button" id="public-zoom" data-i18n-label="Infos sur les cours en ligne">
+          <span class="header-full-label" data-i18n="Infos sur les cours en ligne">Información sobre las clases en línea</span>
+          <span class="header-short-label" data-i18n="Cours">Clases</span>
+        </button>
+        <a class="button" href="https://wa.me/5491127723816" target="_blank" rel="noopener noreferrer" data-i18n-label="WhatsApp de Che, on danse !">
+          <span class="header-full-label" data-i18n="WhatsApp de Che, on danse !">WhatsApp de Che, on danse !</span>
+          <span class="header-short-label">WhatsApp</span>
+        </a>
+      </nav>
+      <div id="account" class="tools"></div>
+      <label class="language-picker">
+        <span data-i18n="Langue">Idioma</span>
+        <select id="site-language" aria-label="Idioma" data-i18n-label="Langue">
+          <option value="es" lang="es" selected>Español</option>
+          <option value="fr" lang="fr">Français</option>
+          <option value="en" lang="en">English</option>
+        </select>
+      </label>
+    </div>
   </div>
 </header>
 <main class="shell">
