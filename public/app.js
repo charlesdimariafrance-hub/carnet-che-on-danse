@@ -1,5 +1,6 @@
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=course-zip1';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=course-menu1';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
+import {coursesByMonth} from './course-menu.js?v=course-menu1';
 import {audioDownloadList,buildAudioZip,downloadStem} from './audio-zip.js?v=course-zip1';
 import {markColors, practiceRange, trackBarSlots} from './practice.js?v=compact1';
 import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=transport';
@@ -14,7 +15,7 @@ const visitParam=new URLSearchParams(location.search).get('visite');
 let tour=visitParam==='1'?resumeVisit():null;
 if(visitParam==='1'&&!tour)history.replaceState(null,'',location.pathname+'?visite=fin');
 let api=tour?tourApi():demo?new DemoApi():new OnlineApi();
-let tourStage=-1,tourTimer,tourMuted=false,tourGroup='';
+let tourStage=-1,tourTimer,tourMuted=false;
 const tourPanel=$('#tour-panel');
 const tourGroups=$('#tour-groups');
 const modal=$('#modal'), modalBody=$('#modal-body');
@@ -113,11 +114,12 @@ function logout() {
   window.scrollTo({top:0,behavior:'instant'});
 }
 function choose(id) {
-  if(!acceptableChange())return;
+  if(!acceptableChange())return false;
   desk.stop();
   draft=null;
   selected=id;
   render();
+  return true;
 }
 function openNew(courseTitle=''){
   if(!acceptableChange())return;
@@ -475,14 +477,10 @@ const tourScenes=[
 ];
 
 function renderTourGroups(){
-  tourGroups.hidden=!tour || tourStage<1 || tourStage===3 || (tourStage>=4&&tourStage<8);
+  tourGroups.hidden=!tour || (tourStage!==1&&tourStage!==2);
   if(tourGroups.hidden)return;
   tourGroups.replaceChildren(title(t('Les groupes de cours')),make('div',{class:'tour-drawers'},
-    Object.entries(accessGroups).map(([id,name])=>{
-      const open=()=>{tourGroup=id;choose('tour-'+id);};
-      return tourStage===8?button(t(name),open,{'aria-pressed':String(id===tourGroup)}):
-        make('p',{class:'tour-drawer',text:t(name)});
-    })));
+    Object.values(accessGroups).map(name=>make('p',{class:'tour-drawer',text:t(name)}))));
   if(tourStage===2)tourGroups.append(quiet(t('Deux mois coûtent 3 000 ARS en Argentine et 2 USD depuis l’étranger.')));
 }
 
@@ -518,9 +516,8 @@ function updateTour(){
   const [heading,description]=tourScenes[tourStage];
   $('#tour-step').textContent=t(heading);
   $('#tour-description').textContent=t(description);
-  if(tourStage===3){tourGroup='brunch';selected='tour-brunch';}
-  if(tourStage===5){tourGroup='renaissance';selected='tour-renaissance';}
-  if(tourStage===8){tourGroup='renaissance';selected='tour-renaissance';}
+  if(tourStage===3)selected='tour-brunch';
+  if(tourStage===5||tourStage===8)selected='tour-renaissance';
   render();
   repeatTourNarration();
   const target=['.gate-intro','#tour-groups','#tour-groups','.course-banner',
@@ -697,28 +694,57 @@ function render() {
   if(!tour)account.append(...[make('span',{class:'quiet',text:demo?t('Démonstration locale'):isAdmin()?t('Espace professeur'):t('Espace élèves')}),
     state.accessManagement?button(t('Gérer les codes d’accès'),manageAccess):null,
     button(t('Déconnexion'),()=>{if(acceptableChange())logout();},{class:'plain'})].filter(Boolean));
-  const nav=make('nav',{'aria-label':t('Liste des cours')},[...state.courses]
-    .filter(c=>!tour || tourStage===3 || !tourGroup || c.groups.includes(tourGroup))
-    .sort((a,b)=>b.date.localeCompare(a.date)).map(c=>{
-      const b=button('',()=>choose(c.id),{'aria-current':String(c.id===selected&&!draft)});
-      b.append(make('span',{class:'date',text:formatDate(c.date)}),make('span',{class:'course-nav-title',text:c.title}));
-      return b;
-    }));
-  const sidebar=make('aside',{class:'sidebar'},title(t('Les cours')),nav,isAdmin()?wrap(
-    button(t('Nouveau cours'),()=>openNew(),{class:'primary'}),
-    button(t('Nouvelle playlist'),newPlaylist)):null);
+  const courseMenu=renderCourseMenu();
   const main=make('section',{class:'workspace-main'});
   const c=course();
   if(c){
     main.append(...(draft?renderEditCourse(c):renderCourse(c)).filter(Boolean));
   }else main.append(make('div',{class:'paper empty-carnet'},title(t('Carnet de cours'),'h1'),quiet(t('Aucun cours enregistré pour le moment.')),
     isAdmin()?button(t('Créer un cours'),()=>openNew(),{class:'primary'}):null));
-  workspace.append(make('div',{class:'layout'},sidebar,main));
+  workspace.append(make('div',{class:'layout'},courseMenu,main));
   const banner=$('.course-banner',main);
   if(banner)stopCourseBackdrop=mountHero(banner);
   if(lastPlayback)showPlaying(lastPlayback);
   cancelAnimationFrame(paintFrame);
   paintFrame=requestAnimationFrame(()=>{for(const u of controls.values())paint(u);});
+}
+
+function renderCourseMenu() {
+  const months=coursesByMonth(state.courses);
+  const selection=draft?draft.id:selected;
+  const current=state.courses.find(record=>record.id===selection);
+  let month=current?.date?.slice(0,7)??months.keys().next().value;
+  const multiple=months.size>1;
+  const courseList=make('select',{id:'course-picker','aria-label':t('Choisir un cours'),
+    onchange:event=>{
+      if(!event.target.value)return;
+      if(choose(event.target.value))$('#course-picker')?.focus({preventScroll:true});
+      else refreshOptions();
+    }});
+  const refreshOptions=()=>{
+    const courses=months.get(month)??[];
+    const listed=courses.some(record=>record.id===selection);
+    courseList.replaceChildren(
+      make('option',{value:'',text:t('Choisir un cours'),disabled:true,selected:!listed}),
+      ...courses.map(record=>make('option',{
+        value:record.id,selected:record.id===selection,
+        text:[record.date?(multiple?String(Number(record.date.slice(8,10))):formatDate(record.date)):'',record.title].filter(Boolean).join(' · ')
+      }))
+    );
+  };
+  refreshOptions();
+  const monthFormat=new Intl.DateTimeFormat(interfaceLocale(),{month:'short',year:'numeric',timeZone:'UTC'});
+  const period=multiple?make('select',{class:'course-month','aria-label':t('Mois des cours'),
+    onchange:event=>{month=event.target.value;refreshOptions();}},
+    [...months.keys()].map(value=>make('option',{
+      value,selected:month===value,text:value?monthFormat.format(new Date(value+'-01T12:00:00Z')):t('Sans date')
+    }))):null;
+  if(!months.size&&!isAdmin())return null;
+  return make('div',{class:'course-menu'},
+    months.size?make('nav',{class:'course-selectors','aria-label':t('Liste des cours')},period,courseList):null,
+    isAdmin()?make('div',{class:'tools course-menu-actions'},
+      button(t('Nouveau cours'),()=>openNew()),
+      button(t('Nouvelle playlist'),newPlaylist)):null);
 }
 
 function renderCourse(c) {
@@ -751,12 +777,15 @@ function renderCourse(c) {
   return [header,renderPlayer('students',c.players.students),renderResources(c.resources),
     c.note?make('section',{class:'paper section-gap',...(tour?{id:'tour-course-notes'}:{})},title(t('Notes du cours')),make('p',{class:'session-note',text:c.note})):null,
     tour?make('div',{id:'tour-show'},renderPlayer('show',c.players.show)):renderComments(c),
-    tour?null:renderPlayer('show',c.players.show),tour?null:renderMusicDownload(c)];
+    tour?null:renderPlayer('show',c.players.show),renderMusicDownload(c)];
 }
 function renderMusicDownload(c) {
+  const caption=t('Télécharger les musiques (ZIP)');
+  if(tour)return make('footer',{class:'paper section-gap course-download'},wrap(
+    make('button',{type:'button',class:'primary',text:caption,disabled:true}),
+    make('span',{class:'quiet',text:t('Disponible dans les cours avec un code d’accès.')})));
   const tracks=audioDownloadList([...c.players.students,...c.players.show],state.assets,t('Morceau'));
   if(!tracks.length)return null;
-  const caption=t('Télécharger les musiques (ZIP)');
   const progress=make('span',{class:'quiet',role:'status'});
   const cancel=button(t('Annuler'),()=>courseZipRequest?.abort(),{hidden:true});
   const ready=make('a',{class:'button primary',text:caption,hidden:true});

@@ -1,4 +1,8 @@
 const messages = {
+  "Disponible dans les cours avec un code d’accès.": ["Disponible en las clases con código de acceso.", "Available in classes opened with an access code."],
+  "Choisir un cours": ["Elegir una clase", "Choose a class"],
+  "Mois des cours": ["Mes de las clases", "Class month"],
+  "Sans date": ["Sin fecha", "Undated"],
   "Annuler": ["Cancelar", "Cancel"],
   "Télécharger les musiques (ZIP)": ["Descargar las músicas (ZIP)", "Download music (ZIP)"],
   "Musiques du cours": ["Músicas de la clase", "Class music"],
