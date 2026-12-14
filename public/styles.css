@@ -168,11 +168,13 @@ button:hover, .button:hover { background: var(--sky-soft); }
   border: 1px solid #757c86;
   background: var(--paper);
   color: #555d69;
+  text-decoration: none;
   text-align: center;
   font-style: normal;
   line-height: 1;
   white-space: nowrap;
 }
+.partner-signature:hover { background: var(--mist); }
 .partner-name {
   display: flex;
   justify-self: stretch;

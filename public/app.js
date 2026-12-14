@@ -534,7 +534,7 @@ async function enterTour(){
   api=tourApi();
   tourPanel.hidden=false;
   document.body.classList.add('tour-active');
-  $('.site-header').querySelector('.signature').inert=true;
+  $('.site-header').querySelector('.site-signatures').inert=true;
   $('.public-access').inert=true;
   $('#account').inert=true;
   $('#login').inert=true;
