@@ -55,8 +55,9 @@ export class OnlineApi {
   logout(){this.identity=null;writeSession('che.identity',null);}
   state(){return this.request('state');}
   accessCodes(){return this.request('access-codes');}
+  subscription(id){return this.request('courses/'+encodeURIComponent(id)+'/subscription');}
   createAccessCode(body){return this.request('access-codes',{method:'POST',body});}
-  updateAccessDate(id,subscriptionStart){return this.request('access-codes/'+encodeURIComponent(id),{method:'PUT',body:{subscriptionStart}});}
+  updateAccessCode(id,changes){return this.request('access-codes/'+encodeURIComponent(id),{method:'PUT',body:changes});}
   revokeAccessCode(id){return this.request('access-codes/'+encodeURIComponent(id),{method:'PUT'});}
   asset(id,signal){return this.request('media/'+encodeURIComponent(id),{signal});}
   save(course){return this.request('courses/'+course.id,{method:'PUT',body:course});}
