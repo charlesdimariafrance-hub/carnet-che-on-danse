@@ -156,6 +156,12 @@ button:hover, .button:hover { background: var(--sky-soft); }
 .site-header { border-top: 0; background: var(--paper); }
 .head-inner { min-height: 63px; height: auto; padding-block: .5rem; }
 .signature { font-size: 1.95rem; letter-spacing: -.02em; }
+.site-signatures { display: flex; align-items: baseline; gap: clamp(.45rem, 1.6vw, .9rem); }
+.partner-signature {
+  color: var(--muted);
+  font: italic 500 clamp(.85rem, 1.6vw, 1.02rem)/1.1 var(--display);
+  white-space: nowrap;
+}
 
 /* Accueil public */
 .signed-out main.shell { max-width: none; padding-inline: 0; }
@@ -274,6 +280,12 @@ button:hover, .button:hover { background: var(--sky-soft); }
   color: var(--paper);
   font-size: .72rem;
   letter-spacing: .22em;
+  text-shadow: 0 1px 4px var(--ink), 0 1px 9px var(--ink);
+}
+.gate-intro .circle-dance-kicker {
+  display: block;
+  margin-block-start: .25rem;
+  color: #fff;
   text-shadow: 0 1px 4px var(--ink), 0 1px 9px var(--ink);
 }
 .gate-intro .gate-kicker-dark {
@@ -587,7 +599,7 @@ dialog .slide-with-media { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2f
 .language-picker select { width: auto; padding: .32rem .4rem; }
 .site-header .head-inner { flex-wrap: wrap; }
 @media (max-width: 600px) {
-  .head-inner > .signature { order: 0; }
+  .head-inner > .site-signatures { order: 0; }
   .head-inner > .language-picker { order: 1; margin-left: auto; }
   .head-inner > :is(.public-access, #account) { order: 2; }
 }

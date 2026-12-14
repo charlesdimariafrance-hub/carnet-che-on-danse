@@ -7,7 +7,7 @@
 <title>El cuaderno de clases · Che, on danse !</title>
 <link rel="preload" href="cormorant.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="leaflet.css">
-<link rel="stylesheet" href="styles.css?v=class-access1">
+<link rel="stylesheet" href="styles.css?v=trixie-circle1">
 <script src="config.js"></script>
 <script src="leaflet.js"></script>
 <script type="module" src="app.js?v=class-access1"></script>
@@ -15,7 +15,10 @@
 <body class="signed-out">
 <header class="site-header">
   <div class="shell head-inner">
-    <a href="https://www.cheondanse.com/" class="signature">Che, on danse !</a>
+    <div class="site-signatures">
+      <a href="https://www.cheondanse.com/" class="signature">Che, on danse !</a>
+      <span class="partner-signature" lang="en">Trixie Circle Dance</span>
+    </div>
     <nav class="public-access tools" aria-label="Che, on danse !">
       <button type="button" id="public-tour" data-i18n="Visite de cinq minutes">Visita de cinco minutos</button>
       <button type="button" class="primary" id="public-access-request" data-i18n="Demander un accès au carnet">Solicitar acceso al cuaderno</button>
@@ -40,7 +43,10 @@
         <img class="gate-image gate-current" src="accueil/danse.webp" width="768" height="432" alt="" fetchpriority="high">
       </div>
       <div class="shell gate-intro">
-        <p class="kicker" data-i18n="Danses traditionnelles françaises">Danzas tradicionales francesas</p>
+        <p class="kicker">
+          <span data-i18n="Danses traditionnelles françaises">Danzas tradicionales francesas</span>
+          <span class="circle-dance-kicker" lang="en">Circle Dance</span>
+        </p>
         <h1><span data-i18n="Le carnet">El cuaderno</span><br><em data-i18n="de cours">de clases</em></h1>
         <p data-i18n="Retrouve les musiques, les pas et les ressources de chaque cours.">Encontrá las músicas, los pasos y los recursos de cada clase.</p>
         <section id="acces" class="gate-access" aria-label="Entrar al cuaderno" data-i18n-label="Accéder au carnet">
