@@ -764,13 +764,15 @@ dialog .slide-with-media { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2f
 .practice-note{font-weight:650;color:var(--wine-dark);font-size:.76rem;min-width:2rem}
 
 .subscription-notice{display:flex;flex-wrap:wrap;gap:.25rem .75rem;margin-top:.45rem;padding:.4rem .55rem;background:var(--sky-soft);border-left:2px solid var(--wine);font-size:.8rem}
+.access-message-languages button[aria-pressed=true]{background:var(--ink);color:white}
 .access-table-scroll{overflow:auto;margin:.35rem 0 .65rem}
 .access-table{border-collapse:collapse;width:100%;font-size:.83rem;text-align:left}
 .access-table :is(th,td){padding:.35rem .45rem;border-bottom:1px solid var(--line);vertical-align:top}
 .access-table td{white-space:nowrap}
 .access-table th[scope=row]{min-width:9rem;overflow-wrap:anywhere}
 .access-table p.quiet{margin:0;font-size:.75rem;font-weight:400}
-.access-table button{min-height:1.65rem;padding:.14rem .34rem;font-size:.75rem}
+.access-table tr:not(.access-editor-row) button{min-height:1.65rem;padding:.14rem .34rem;font-size:.75rem}
+.access-table .access-editor-row>td{white-space:normal}
 .edit-access-record{padding:.6rem;border:1px solid var(--line);border-radius:var(--radius);margin:.5rem 0}
 .edit-access-record .tools{margin-top:.5rem}
 .class-access-editor{margin-top:.9rem;border-top:1px solid var(--line);padding-top:.65rem}

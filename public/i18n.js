@@ -156,7 +156,17 @@ const messages = {
   "Copier le code": ["Copiar el código", "Copy code"],
   "Code copié.": ["Código copiado.", "Code copied."],
   "Gérer les codes d’accès": ["Administrar códigos de acceso", "Manage access codes"],
+  "Message copié.": ["Mensaje copiado.","Message copied."],
+  "Message à copier": ["Mensaje para copiar","Message to copy"],
+  "Copier": ["Copiar","Copy"],
+  "Bonjour": ["Hola","Hello"],
+  "Voici ton accès au Carnet de cours de Che, on danse !": ["Ya tenés tu acceso al Cuaderno de clases de Che, on danse !","Here’s your access to the Che, on danse ! class notebook."],
+  "Ton code": ["Tu código","Your code"],
+  "Ouvre ce lien et saisis ton code dans l’espace élèves.": ["Abrí este enlace e ingresá tu código en la sección Estudiantes.","Open this link and enter your code in the student area."],
+  "Copier le message WhatsApp": ["Copiar el mensaje de WhatsApp","Copy the WhatsApp message"],
+  "Langue du message WhatsApp": ["Idioma del mensaje de WhatsApp","WhatsApp message language"],
   "Codes créés": ["Códigos creados", "Created codes"],
+  "Afficher les autres accès numérotés": ["Mostrar los otros accesos numerados", "Show other numbered passes"],
   "Indique un nom et choisis les cours accessibles.": ["Ingresá un nombre y elegí las clases a las que da acceso.", "Enter a name and choose the available classes."],
   "Code introuvable.": ["No se encontró el código.", "Code not found."],
   "Réessaie de créer le code.": ["Volvé a generar el código.", "Try generating the code again."],
@@ -443,11 +453,11 @@ try {
   if (Object.hasOwn(locales,saved)) language = saved;
 } catch {}
 
-export function t(key) {
+export function t(key,targetLanguage=language) {
   if (!Object.hasOwn(messages,key)) return key;
-  return language === 'fr' ? key : messages[key][language === 'es' ? 0 : 1];
+  return targetLanguage === 'fr' ? key : messages[key][targetLanguage === 'es' ? 0 : 1];
 }
-export const interfaceLocale = () => locales[language];
+export const interfaceLocale = (targetLanguage=language) => locales[targetLanguage];
 export const currentLanguage = () => language;
 export function setLanguage(value) {
   if (!Object.hasOwn(locales,value) || value === language) return;
