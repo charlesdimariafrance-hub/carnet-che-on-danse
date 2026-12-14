@@ -1,4 +1,4 @@
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=access-cells1';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=circle-copy1';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
 import {coursePart,courseFields,practiceFields,resourceKindFields,courseWithEdit,visiblePracticeLoop} from './course-edits.js?v=apply1';
 import {coursesByMonth} from './course-menu.js?v=course-menu1';
@@ -965,24 +965,42 @@ function accessTableRow(row,courses,refresh) {
 async function copyAccessMessage(row,name,courses,startDate,endDate,language,cell) {
   const translate=key=>t(key,language);
   const displayDate=date=>date?formatDate(date,interfaceLocale(language)):'–';
-  const lines=[translate('Bonjour')+' '+name+' !','',translate('Voici ton accès au Carnet de cours de Che, on danse !'),translate('Ton code')+' : '+row.code];
+  const lines=[translate('Bonjour')+' '+name+' !',''];
+  const addCourse=course=>{
+    const title=/^(danzas renacentistas(?: y medievales)?|danses (?:de la renaissance(?: et du moyen âge)?|renaissance et médiévales)|renaissance(?: and medieval)? dances)$/i.test(course.title)
+      ?translate('Danses de la Renaissance et du Moyen Âge'):translate(course.title);
+    lines.push('*'+translate('Le carnet du cours du')+' '+displayDate(course.date)+' · '+title+'*');
+  };
   const addDates=(from,to)=>lines.push(
     translate('Début de l’accès')+' : '+displayDate(from),
     translate('Fin de l’accès')+' : '+(to?displayDate(to):translate('Sans échéance')));
-  if(row.classAccess?.length>1){
+  const legacyCourses=courses.filter(course=>row.courseIds.includes(course.id));
+  const current=courses.find(course=>course.id===selected);
+  if(!row.classAccess&&!legacyCourses.length&&current
+    &&(row.all||current.groups?.some(group=>row.groups.includes(group))))legacyCourses.push(current);
+  if(row.classAccess?.length){
     for(const entry of row.classAccess){
       const course=courses.find(item=>item.id===entry.courseId);
-      lines.push('',course?.title??entry.courseId);
+      if(course)addCourse(course);
+      else lines.push(entry.courseId);
       addDates(entry.startDate,entry.endDate);
+      lines.push('');
     }
-  }else if(row.classAccess&&!row.classAccess.length){
-    lines.push(translate('Aucune classe attribuée'));
+  }else if(row.classAccess){
+    lines.push(translate('Aucune classe attribuée'),'');
   }else{
+    for(const course of legacyCourses)addCourse(course);
+    if(!legacyCourses.length)lines.push('*'+translate('Ton accès au carnet de cours')+'*');
     addDates(startDate||accessDate(row.validFrom??row.startsAt),endDate);
+    lines.push('');
   }
-  lines.push(translate('Paiement')+' : '+translate(row.paid?'Payé':'Non confirmé'),
+  lines.push(translate('Ton code')+' : '+row.code,
+    translate('Paiement')+' : '+translate(row.paid?'Payé':'Non confirmé'),
+    '',translate('Tu y trouveras toutes les musiques du cours et des vidéos pour comprendre les danses.'),
+    translate('Selon le cours, tu peux aussi trouver des partitions, des PDF, des extraits de livres, des diagrammes cinétiques, des documents en notation Laban et des informations complémentaires.'),
     '',translate('Ouvre ce lien et saisis ton code dans l’espace élèves.'),
-    'https://charlesdimariafrance-hub.github.io/carnet-che-on-danse/#acces');
+    translate('Tu peux saisir le code en majuscules ou en minuscules.'),
+    'https://cheondanse.com/circle');
   const message=lines.join('\n');
   cell.querySelector('textarea')?.remove();
   try{
