@@ -1,5 +1,6 @@
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=trixie-block1';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=apply1';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
+import {coursePart,courseFields,practiceFields,resourceKindFields,courseWithEdit,visiblePracticeLoop} from './course-edits.js?v=apply1';
 import {coursesByMonth} from './course-menu.js?v=course-menu1';
 import {audioDownloadList,buildAudioZip,downloadStem} from './audio-zip.js?v=course-zip1';
 import {markColors, practiceRange, trackBarSlots} from './practice.js?v=compact1';
@@ -167,6 +168,54 @@ async function saveCourse() {
   finally{busy=false;if(buttonNode)buttonNode.disabled=false;}
 }
 
+async function applyCoursePart(track,fields,values) {
+  if(!isAdmin())return false;
+  if(busy){
+    notify(t('Attends la fin de l’enregistrement ou de l’import en cours.'));
+    return false;
+  }
+  const local=course(), currentView=track?.entry??local;
+  if(!local||!currentView)return false;
+  const base=state.courses.find(item=>item.id===local.id);
+  if(!coursePart(base,track)){
+    if(draft!==local)return false;
+    fields.write(currentView,values);
+    notify(t('Modification gardée dans le brouillon. Enregistre le nouveau cours ou morceau.'));
+    return true;
+  }
+  const snapshot=JSON.stringify(fields.read(currentView));
+  const candidate=courseWithEdit(base,track,fields,values);
+  const client=api, identity=api.identity;
+  busy=true;
+  try{
+    const saved=await client.save(candidate);
+    if(api!==client||api.identity!==identity)return false;
+    const index=state.courses.findIndex(item=>item.id===saved.id);
+    if(index>=0)state.courses[index]=saved;
+    const normalized=fields.read(coursePart(saved,track));
+    const openDraft=draft?.id===saved.id?draft:null;
+    const liveView=track?(controls.get(track.id)?.courseId===saved.id?controls.get(track.id).entry:null):null;
+    for(const view of new Set([currentView,coursePart(openDraft,track),liveView])){
+      if(view&&JSON.stringify(fields.read(view))===snapshot)fields.write(view,normalized);
+    }
+    if(openDraft)openDraft.revision=saved.revision;
+    notify(t('Modifications enregistrées.'));
+    return true;
+  }catch(error){
+    handle(error);
+    return false;
+  }finally{busy=false;}
+}
+
+function applyButton(action,caption=t('Appliquer')) {
+  const control=button(caption,async()=>{
+    control.disabled=true;
+    try{await action();}
+    finally{control.disabled=false;}
+  });
+  return control;
+}
+
 function clearMap() {
   cleanupMap?.();
   cleanupMap=null;
@@ -196,7 +245,7 @@ modal.addEventListener('close',()=>{
 function mediaFrame(src,name) {
   return make('iframe',{src,title:name,loading:'lazy',allow:'fullscreen; picture-in-picture',allowFullscreen:true,referrerPolicy:'strict-origin-when-cross-origin'});
 }
-function place(item) {
+function place(item,track) {
   const origin=(item.origin || '').trim();
   const query=origin || 'France';
   const leaflet=window.L;
@@ -210,8 +259,15 @@ function place(item) {
     if(position)map.setView(position.latLng,position.regional?8:12,{animate:false});
   },{disabled:true}):null;
   const controls=wrap(closer,wider,france,locate);
+  const originInput=isAdmin()&&track?make('input',{value:origin,maxLength:180,placeholder:t('Exemple · Berry')}):null;
+  const originField=originInput?make('div',{class:'resource-apply'},label(t('Commune ou région d’origine'),originInput),
+    wrap(applyButton(async()=>{
+      if(await applyCoursePart(track,courseFields('origin'),{origin:originInput.value.trim()})&&originInput.isConnected){
+        place(item,track);
+      }
+    }))):null;
   openModal(t('Carte de France · ')+itemTitle(item),make('div',{},
-    origin?make('p',{text:t('Origine indiquée — ')+origin}):null,
+    originField??(origin?make('p',{text:t('Origine indiquée — ')+origin}):null),
     leaflet?controls:null,leaflet?mapNode:null,status,
     wrap(link(t('Ouvrir dans Google Maps'),external))));
   if(!leaflet){
@@ -295,11 +351,22 @@ const trackResourceGroups={
   link:{get label(){return t('Liens');},get empty(){return t('Aucun lien associé à ce morceau.');}},
   diagram:{get label(){return t('Cinétique et Laban');},get empty(){return t('Le lien du diagramme sera ajouté par le professeur.');}}
 };
-function trackResources(item,kind) {
+function trackResources(item,kind,track) {
   const group=trackResourceGroups[kind];
   const resources=item.resources.filter(resource=>resource.kind===kind && (resource.url || resource.asset));
   const content=make('div',{class:'resource-popup'});
   openModal(group.label+' · '+itemTitle(item),content);
+  if(isAdmin()&&track){
+    const pending=structuredClone(resources);
+    const form=resourceEditor(pending,kind);
+    const edit=details(t('Modifier les ressources'),form,
+      wrap(applyButton(async()=>{
+        const values=checkedResources(form,pending);
+        if(values&&await applyCoursePart(track,resourceKindFields(kind),values)&&content.isConnected)trackResources(item,kind,track);
+      })));
+    edit.open=!resources.length;
+    content.append(edit);
+  }
   if(!resources.length){
     content.append(quiet(group.empty));
     return;
@@ -1049,9 +1116,15 @@ function paint(u) {
   const ctx=u.canvas.getContext('2d');
   ctx.scale(density,density);
   const duration=trackDuration(u.entry)||1;
+  const savedLoop=visiblePracticeLoop(u.entry,isAdmin());
+  u.loopBand.hidden=!savedLoop;
+  if(savedLoop){
+    u.loopBand.style.left=100*savedLoop[0]/duration+'%';
+    u.loopBand.style.width=100*(savedLoop[1]-savedLoop[0])/duration+'%';
+  }
   const start=u.entry.start??0, end=u.entry.end??duration;
   if(start>0||end<duration){
-    ctx.fillStyle='#DCEAF6';
+    ctx.fillStyle='#d0e0f1';
     ctx.fillRect(w*start/duration,0,w*(end-start)/duration,h);
   }
   if(u.options.view!=='wave'&&u.history){
@@ -1089,7 +1162,7 @@ function paintMarks(ctx,u,w,h,duration) {
 function paintPitch(ctx,u,w,h) {
   const {heat,notes,frames,bands,firstMidi}=u.history;
   const step=w/frames, bandHeight=h/bands;
-  ctx.fillStyle='#edf2f8';
+  ctx.fillStyle='#e0eaf5';
   ctx.fillRect(0,0,w,h);
   if(u.options.view==='heat'){
     for(let x=0;x<frames;x++){
@@ -1252,7 +1325,7 @@ function startPractice(u, at, {fromMark=false, count=false, seek=false}={}) {
   const current=seek&&desk.player===key&&desk.trackId===entry.id ? desk.practice : null;
   const range=current&&at>=current.start&&at<current.end ?
     {start:current.start,end:current.end,loop:current.loop,offset:at} :
-    practiceRange(entry,duration,at,practiceMarkers(u),fromMark?options.mode:'',!fromMark&&!seek);
+    practiceRange(entry,duration,at,practiceMarkers(u),fromMark?options.mode:'',!fromMark&&!seek&&Boolean(visiblePracticeLoop(entry,isAdmin())));
   cursors.set(entry.id,range.offset??range.start);
   updateCursor(u,cursorOf(entry));
   void desk.playPractice(key,entry,range,{...playerSettings(key,count),rate:options.rate,db:options.db,
@@ -1290,7 +1363,7 @@ function useBar(u,index) {
       u.entry.markers.push(mark);
       u.refreshMarkEditor?.();
     }
-    notify(t('Enregistre le cours pour partager la marque.'));
+    notify(t('Pour partager ce repère, ouvre les repères et clique sur Appliquer.'));
   }else{
     u.options.marks.push(mark);
     if(!tour&&!demo){
@@ -1360,6 +1433,7 @@ function renderTrack(key,list,item,index,editing) {
     'aria-valuemin':'0','aria-valuemax':String(duration)});
   const time=make('span',{class:'track-time'});
   const line=make('div',{class:'playline'});
+  const loopBand=make('div',{class:'loop-band',hidden:true,'aria-hidden':'true'});
   const card=make('article',{class:'track',tabIndex:-1});
   const progress=make('p',{class:'track-progress',role:'status'});
   const teacher=isAdmin();
@@ -1379,7 +1453,7 @@ function renderTrack(key,list,item,index,editing) {
     u.manualCursor=false;
   },{class:'primary',disabled:!duration});
   const note=make('output',{class:'practice-note',hidden:true,'aria-label':t('Notes estimées')});
-  u={canvas,time,line,card,progress,entry:item,key,pause,start,options,note,barButtons:[],wasPlaying:false};
+  u={canvas,time,line,loopBand,card,progress,entry:item,key,courseId:course()?.id, id:item.id,pause,start,options,note,barButtons:[],wasPlaying:false};
   controls.set(item.id,u);
   const setCursor=value=>{
     const at=Math.max(0,Math.min(duration,value));
@@ -1499,11 +1573,11 @@ function renderTrack(key,list,item,index,editing) {
     loopEditor(u,markers)):null;
   const tempoEditor=teacher?make('details',{class:'teacher-tempo'},make('summary',{text:t('Corriger le BPM')}),editTempo(u)):null;
   const resourceButtons=make('div',{class:'tools track-resources',role:'group','aria-label':t('Ressources de ')+itemTitle(item)},
-    button(t('Carte de France'),()=>place(item),{'aria-haspopup':'dialog'}),
+    button(t('Carte de France'),()=>place(item,u),{'aria-haspopup':'dialog'}),
     Object.entries(trackResourceGroups)
-      .filter(([kind])=>kind!=='link'||item.resources.some(resource=>resource.kind==='link'))
-      .map(([kind,{label}])=>button(label,()=>trackResources(item,kind),{'aria-haspopup':'dialog'})));
-  card.append(...[rowTitle,make('div',{class:'plot practice-plot'},canvas,line),
+      .filter(([kind])=>teacher||kind!=='link'||item.resources.some(resource=>resource.kind==='link'))
+      .map(([kind,{label}])=>button(label,()=>trackResources(item,kind,u),{'aria-haspopup':'dialog'})));
+  card.append(...[rowTitle,make('div',{class:'plot practice-plot'},canvas,loopBand,line),
     make('div',{class:'tools practice-transport'},start,pause,time,u.bpmButton,view,note),
     make('div',{class:'practice-marks'},u.barButtons),modes,sliders,
     progress,markerLine,loops,tempoEditor,item.details?make('p',{class:'session-note note',text:item.details}):null,
@@ -1570,20 +1644,12 @@ async function loadTempo(u){
   }catch{}
 }
 
-function savePracticeSettings(u,values) {
-  if(!isAdmin())return;
-  const needsRender=!draft;
-  draft??=structuredClone(course());
-  const entry=draft.players[u.key].find(item=>item.id===u.entry.id);
-  if(!entry)return;
-  entry.practice={...entry.practice,...values};
-  if(needsRender){
-    render();
-    u=controls.get(entry.id);
-  }
+async function savePracticeSettings(u,values) {
+  if(!await applyCoursePart(u,practiceFields(...Object.keys(values)),values))return false;
   updateTempoButton(u);
-  desk.updatePractice(u.key,entry.id,{click:u.options.click?tempoOf(u):null});
-  notify(t('Enregistre le cours pour partager ce réglage.'));
+  desk.updatePractice(u.key,u.entry.id,{click:u.options.click?tempoOf(u):null});
+  paint(u);
+  return true;
 }
 
 function editTempo(u) {
@@ -1592,12 +1658,12 @@ function editTempo(u) {
     placeholder:t('Automatique')});
   const phase=make('input',{type:'text',inputMode:'decimal',value:settings.phase==null?'':clock(settings.phase,true),
     placeholder:t('Automatique')});
-  return wrap(label('BPM',bpm),label(t('Premier battement'),phase),button(t('Appliquer'),()=>{
+  return wrap(label('BPM',bpm),label(t('Premier battement'),phase),applyButton(async()=>{
     const value=bpm.valueAsNumber, at=seconds(phase.value);
     if((bpm.value&&!bpm.checkValidity())||(phase.value.trim()&&(at===null||at<0||at>trackDuration(u.entry)))){
       return notify(t('Vérifie le tempo et le premier battement.'));
     }
-    savePracticeSettings(u,{bpm:Number.isFinite(value)?value:null,phase:at});
+    await savePracticeSettings(u,{bpm:Number.isFinite(value)?value:null,phase:at});
   }));
 }
 
@@ -1613,23 +1679,31 @@ function loopEditor(u,markers) {
   to.onchange=()=>{if(to.value!=='')b.value=clock(markers[Number(to.value)].at,true);};
   a.oninput=()=>from.value='';
   b.oninput=()=>to.value='';
-  const save=make('input',{type:'checkbox',checked:Boolean(bounds)});
+  const save=make('input',{type:'checkbox',checked:Boolean(bounds)&&entry.practice?.loopShared!==false});
+  const clear=applyButton(async()=>{
+    if(await savePracticeSettings(u,{loop:null,loopShared:true})){
+      clear.hidden=true;
+      save.checked=false;
+    }
+  },t('Retirer la boucle'));
+  clear.hidden=!bounds;
   return make('div',{},make('div',{class:'field-grid'},label(t('De A'),from),label(t('À B'),to),
     make('div',{},a,button(t('A au curseur'),()=>{a.value=clock(currentPosition(u.key,entry),true);from.value='';})),
     make('div',{},b,button(t('B au curseur'),()=>{b.value=clock(currentPosition(u.key,entry),true);to.value='';}))),
     wrap(make('label',{class:'check'},save,t('Partager cette boucle avec les élèves')),
       button(t('Lancer la boucle'),()=>{
         const start=seconds(a.value),end=seconds(b.value);
-        if(start===null||end===null||start<0||end-start<.1||end>trackDuration(entry)+.01)return notify(t('Vérifie les deux bornes de la boucle.'));
+        if(start===null||end===null||start<0||end-start+.000001<.1||end>trackDuration(entry)+.01)return notify(t('Vérifie les deux bornes de la boucle.'));
         void desk.playPractice(u.key,entry,{start,end,loop:true},{rate:u.options.rate,db:u.options.db,
           click:u.options.click?tempoOf(u):null});
       }),
-      button(t('Appliquer'),()=>{
-        if(!save.checked)return savePracticeSettings(u,{loop:null});
-        const start=seconds(a.value),end=Math.min(trackDuration(entry),seconds(b.value)??0);
-        if(start===null||start<0||end-start<.1)return notify(t('Vérifie les deux bornes de la boucle.'));
-        savePracticeSettings(u,{loop:[start,end]});
-      })));
+      applyButton(async()=>{
+        const start=seconds(a.value),end=seconds(b.value),duration=trackDuration(entry);
+        if(start===null||end===null||start<0||end>duration+.01||Math.min(end,duration)-start+.000001<.1)
+          return notify(t('Vérifie les deux bornes de la boucle.'));
+        if(await savePracticeSettings(u,{loop:[start,Math.min(end,duration)],loopShared:save.checked}))clear.hidden=false;
+      }),clear));
+
 }
 function textField(caption,value,update,options={}) {
   const input=make('input',{type:'text',value:value??'',oninput:e=>update(e.target.value),...options});
@@ -1710,10 +1784,25 @@ function trackEditor(key,list,item,index,setCursor) {
       check(t('Fondu sortant'),trans.fadeOut,value=>trans.fadeOut=value),
       check(t('Fondu entrant'),trans.fadeIn,value=>trans.fadeIn=value)),
     make('p',{},button(t('Écouter le raccord'),()=>previewTransition(key,list,index)))):null;
-  const barDetails=details(t('Repères et notes'),sectionMarks);
+  const barDetails=details(t('Repères et notes'),sectionMarks,wrap(applyButton(async()=>{
+    if(await applyCoursePart(ui,courseFields('markers'),{markers:item.markers})){
+      refreshMarks();
+      ui.barButtons.forEach((_,slot)=>refreshBar(ui,slot));
+      paint(ui);
+    }
+  })));
   barDetails.classList.add('bar-editor');
-  return [details(t('Réglages du morceau'),main),barDetails,
-    details(t('Vidéos, costumes, livres et liens'),resourceEditor(item.resources)),transition];
+  const settings=courseFields('title','origin','start','end','volume','fadeIn','fadeOut','used','details');
+  const saveSettings=applyButton(async()=>{
+    if(item.end!==null&&item.end<=item.start)return notify(t('La fin du passage doit suivre son début pour « ')+itemTitle(item)+' ».');
+    if(await applyCoursePart(ui,settings,settings.read(item))){
+      ui.card.querySelector('.track-title h3').textContent=itemTitle(item);
+      updateClip();
+    }
+  });
+  if(transition)transition.append(wrap(applyButton(()=>applyCoursePart(ui,courseFields('transition'),{transition:item.transition}))));
+  return [details(t('Réglages du morceau'),main,wrap(saveSettings)),barDetails,
+    details(t('Vidéos, costumes, livres et liens'),resourcesWithApply(item,ui)),transition];
 }
 function editAssetField(caption,accept,kind,current,update) {
   const input=make('input',{type:'file',accept});
@@ -1737,12 +1826,12 @@ function editAssetField(caption,accept,kind,current,update) {
   };
   return make('div',{},label(caption,input),wrap(display,remove));
 }
-function resourceEditor(list) {
+function resourceEditor(list,fixedKind=null) {
   const box=make('div');
   const renderRows=()=>{
     box.replaceChildren(...list.map((r,index)=>{
       const inlineTitle=textField(t('Titre'),r.title,value=>r.title=value,{maxLength:160});
-      const type=label(t('Type'),make('select',{onchange:e=>{
+      const type=fixedKind?null:label(t('Type'),make('select',{onchange:e=>{
         r.kind=e.target.value;
         r.asset='';
         renderRows();
@@ -1756,12 +1845,33 @@ function resourceEditor(list) {
         wrap((r.url||r.asset)?button(t('Voir la ressource'),()=>resourcePopup(r)):null,
           button(t('Retirer la ressource'),()=>{list.splice(index,1);renderRows();})));
     }),make('p',{},button(t('Ajouter une ressource'),()=>{
-      list.push({id:uid(),title:'',kind:'video',url:'',asset:''});renderRows();
+      list.push({id:uid(),title:'',kind:fixedKind??'video',url:'',asset:''});renderRows();
     })));
   };
   renderRows();
+  box.refresh=renderRows;
   return box;
 }
+function checkedResources(box,list) {
+  if(box.querySelector('input[type=file]:disabled')){
+    notify(t('Attends la fin de l’envoi du fichier.'));
+    return null;
+  }
+  if(list.some(r=>r.url.trim()&&!safeLink(r.url.trim()))){
+    notify(t('Vérifie les liens HTTP ou HTTPS.'));
+    return null;
+  }
+  return list.map(r=>({...r,url:r.url.trim()})).filter(r=>r.url||r.asset);
+}
+
+function resourcesWithApply(item,track) {
+  const editor=resourceEditor(item.resources);
+  return [editor,wrap(applyButton(async()=>{
+    const values=checkedResources(editor,item.resources);
+    if(values&&await applyCoursePart(track,courseFields('resources'),{resources:values}))editor.refresh();
+  }))];
+}
+
 function slideEditor(list) {
   const box=make('div');
   const draw=()=>{
@@ -1793,7 +1903,7 @@ function renderEditCourse(c) {
       editAssetField(t('Flyer du cours'),'image/jpeg,image/png,image/webp,image/gif','image',c.flyer,value=>c.flyer=value)),
     state.accessManagement?accessChoices(Object.entries(accessGroups).map(([id,name])=>[id,t(name)]),c.groups??[],
       value=>c.groups=value,t('Groupes de cours')):null,
-    details(t('Ressources du cours'),resourceEditor(c.resources)),
+    details(t('Ressources du cours'),resourcesWithApply(c,null)),
     details(t('Diaporama des cours en ligne'),slideEditor(c.slides),
       button(t('Prévisualiser le diaporama'),()=>lessonSlides(c)))),
     renderPlayer('students',c.players.students,true),renderPlayer('show',c.players.show,true),renderMusicDownload(c),

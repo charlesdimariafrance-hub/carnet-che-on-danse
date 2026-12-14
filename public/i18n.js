@@ -1,4 +1,12 @@
 const messages = {
+  "Attends la fin de l’enregistrement ou de l’import en cours.": ["Esperá a que termine el guardado o la importación.", "Wait for the current save or import to finish."],
+  "Modification gardée dans le brouillon. Enregistre le nouveau cours ou morceau.": ["Cambio guardado en el borrador. Guardá la clase o la pista nueva.", "Change kept in the draft. Save the new class or track."],
+  "Modifications enregistrées.": ["Cambios guardados.", "Changes saved."],
+  "Modifier les ressources": ["Editar recursos", "Edit resources"],
+  "Retirer la boucle": ["Quitar el bucle", "Remove loop"],
+  "Attends la fin de l’envoi du fichier.": ["Esperá a que termine la carga del archivo.", "Wait for the file upload to finish."],
+  "Vérifie les liens HTTP ou HTTPS.": ["Revisá los enlaces HTTP o HTTPS.", "Check the HTTP or HTTPS links."],
+  "Pour partager ce repère, ouvre les repères et clique sur Appliquer.": ["Para compartir esta marca, abrí la sección de marcas y hacé clic en Aplicar.", "To share this marker, open the marker editor and select Apply."],
   "Visite": ["Visita", "Tour"],
   "Accès": ["Acceso", "Access"],
   "Cours": ["Clases", "Classes"],

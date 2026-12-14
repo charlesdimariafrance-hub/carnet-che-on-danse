@@ -165,9 +165,9 @@ button:hover, .button:hover { background: var(--sky-soft); }
   min-width: 4.15rem;
   min-height: 2.85rem;
   padding: .3rem .42rem;
-  border: 1px solid #757c86;
+  border: 1px solid #9299a4;
   background: var(--paper);
-  color: #555d69;
+  color: #646d79;
   text-decoration: none;
   text-align: center;
   font-style: normal;
@@ -180,7 +180,7 @@ button:hover, .button:hover { background: var(--sky-soft); }
   justify-self: stretch;
   justify-content: space-between;
   font-size: 1.2rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 .partner-discipline { font-size: .73rem; font-weight: 500; }
 
@@ -713,7 +713,17 @@ dialog .slide-with-media { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2f
 .track-rail button{flex:none;width:100%;min-height:1.55rem;padding:0;font-size:.72rem;font-variant-numeric:tabular-nums}
 .track-rail button[aria-current=true]{background:var(--sky-soft);border-color:var(--sky);font-weight:700}
 .player-tracks .track{scroll-margin-top:.65rem}
-.track .practice-plot{height:54px}
+.player-tracks .track{background:#f4f8fc}
+.track .practice-plot{height:54px;background:#e0eaf5}
+.loop-band{
+  position:absolute;
+  inset-block:0;
+  border-inline:2px solid #5185b7;
+  background:rgba(83,145,203,.27);
+  pointer-events:none;
+}
+.resource-apply{margin-bottom:.6rem}
+.resource-apply .tools{margin-top:.35rem}
 .track .practice-transport{gap:.3rem;align-items:center}
 .practice-transport button,.practice-transport .practice-view{min-height:1.95rem;font-size:.78rem;padding:.22rem .45rem}
 .practice-transport .track-time{min-width:0;font-size:.78rem;white-space:nowrap}
