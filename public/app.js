@@ -909,24 +909,28 @@ function renderPlayer(key,list,editing=false) {
     list.map((entry,i)=>renderTrack(key,list,entry,i,editing)),
     list.length?null:quiet(t('Aucun morceau dans ce lecteur.')));
 }
-function addTrackMarker(item,position) {
-  const at=Math.round(position*100)/100;
-  if(item.markers.length>=200){notify(t('Cette piste a déjà 200 repères.'));return false;}
-  if(item.markers.some(mark=>Math.abs(mark.at-at)<.02)){notify(t('Il y a déjà un repère à cet endroit.'));return false;}
-  item.markers.push({id:uid(),at,label:'',note:''});
-  return true;
+function trackBarSlots(markers) {
+  const slots=Array(7).fill(null), remaining=[];
+  for(const mark of markers){
+    const slot=Number(/^bar-([1-7])-/.exec(mark.id)?.[1])-1;
+    if(Number.isNaN(slot)||slots[slot])remaining.push(mark);
+    else slots[slot]=mark;
+  }
+  return {slots:slots.map(mark=>mark??remaining.shift()??null),remaining};
 }
-function placeTrackBar(key,item,insideEditor=false) {
-  const position=currentPosition(key,item);
+const barName=index=>t('Barre ')+(index+1);
+function placeTrackBar(key,item,index) {
+  const at=Math.round(currentPosition(key,item)*100)/100;
   const nextDraft=draft??structuredClone(course());
   const target=nextDraft.players[key].find(entry=>entry.id===item.id);
-  if(!target||!addTrackMarker(target,position))return;
+  if(!target||trackBarSlots(target.markers).slots[index])return;
+  if(target.markers.some(mark=>Math.abs(mark.at-at)<.02))return notify(t('Il y a déjà un repère à cet endroit.'));
+  // Keep the chosen number when the server sorts markers by time.
+  target.markers.push({id:'bar-'+(index+1)+'-'+uid(),at,label:'',note:''});
   draft=nextDraft;
   render();
-  const updated=controls.get(item.id);
-  if(insideEditor&&updated?.barDetails)updated.barDetails.open=true;
-  updated?.addBar?.focus({preventScroll:true});
-  notify(t('Barre ajoutée à ')+clock(position,true)+t('. Enregistre le cours pour la conserver.'));
+  controls.get(item.id)?.barButtons[index]?.focus({preventScroll:true});
+  notify(barName(index)+' · '+clock(at,true)+t('. Enregistre le cours pour la conserver.'));
 }
 function duplicateTrack(item, sourcePlayer) {
   const source = course();
@@ -989,8 +993,7 @@ function renderTrack(key,list,item,index,editing) {
   const progress=make('p',{class:'track-progress',role:'status'});
   const teacher=isAdmin();
   const pause=teacher?pauseButton(key):null;
-  const addBar=teacher?button(t('Poser une barre'),()=>placeTrackBar(key,item)):null;
-  const ui={canvas,time,line,card,progress,entry:item,key,pause,addBar,wasPlaying:false};
+  const ui={canvas,time,line,card,progress,entry:item,key,pause,barButtons:[],wasPlaying:false};
   controls.set(item.id,ui);
   const waveform=button(t('Afficher la forme d’onde'),async()=>{
     waveform.disabled=true;
@@ -1026,7 +1029,16 @@ function renderTrack(key,list,item,index,editing) {
     editing?wrap(numberEdit,button(t('Dupliquer'),()=>duplicateTrack(item,key),{'aria-haspopup':'dialog'}),button(t('Retirer'),()=>{list.splice(index,1);desk.stop();render();})):
       key==='students'?make('span',{class:'sequence-label',text:item.used?t('Utilisé en cours'):t('Prévu, non utilisé')}):null);
   const markers=[...item.markers].sort((a,b)=>a.at-b.at);
-  const markerLine=markers.length?wrap(markers.map((mark,i)=>button(t('Repère ')+(i+1)+' · '+(mark.label||clock(mark.at,true)),()=>{
+  const {slots,remaining}=trackBarSlots(markers);
+  if(teacher)ui.barButtons=slots.map((mark,i)=>button(
+    barName(i)+' · '+(mark?clock(mark.at,true):t('Poser')),
+    ()=>{
+      if(!mark){placeTrackBar(key,item,i);return;}
+      setCursor(mark.at);
+      playFrom(key,item,mark.at);
+    },{class:mark?'mark':'plain',title:mark?.note||mark?.label||'',disabled:!duration}));
+  const generalMarks=teacher?remaining:markers;
+  const markerLine=generalMarks.length?wrap(generalMarks.map((mark,i)=>button(t('Repère ')+(i+1)+' · '+(mark.label||clock(mark.at,true)),()=>{
     if(teacher){setCursor(mark.at);playFrom(key,item,mark.at);return;}
     const panel=make('div',{},quiet(clock(mark.at,true)),mark.note?make('p',{class:'session-note',text:mark.note}):null,
       wrap(button(t('Lire depuis ce repère'),()=>{closeModal();setCursor(mark.at);playFrom(key,item,mark.at);},{class:'primary'}),
@@ -1046,15 +1058,16 @@ function renderTrack(key,list,item,index,editing) {
       .filter(([kind])=>kind!=='link'||item.resources.some(resource=>resource.kind==='link'))
       .map(([kind,{label}])=>button(label,()=>trackResources(item,kind),{'aria-haspopup':'dialog'})));
   card.append(...[rowTitle,make('div',{class:'plot'},canvas,line),
-    wrap(start,pause,restart,button(t('Arrêter'),()=>desk.stop(t('Lecture arrêtée.'))),addBar,time,waveform,
+    wrap(start,pause,restart,button(t('Arrêter'),()=>desk.stop(t('Lecture arrêtée.'))),time,waveform,
       markers.length?button(t('Lire au repère suivant'),()=>{
         const next=markers.find(x=>x.at>currentPosition(key,item)+.025);
         if(next){setCursor(next.at);playFrom(key,item,next.at);}
         else notify(t('Tu es au dernier repère.'));
       }):null),
-    progress,markerLine,loops,item.details?make('p',{class:'session-note note',text:item.details}):null,
+    progress,teacher?make('div',{class:'tools',role:'group','aria-label':t('Barres de lecture')},ui.barButtons):null,
+    markerLine,loops,item.details?make('p',{class:'session-note note',text:item.details}):null,
     resourceButtons,
-    editing?trackEditor(key,list,item,index,setCursor,ui):null].flat(Infinity).filter(Boolean));
+    editing?trackEditor(key,list,item,index,setCursor):null].flat(Infinity).filter(Boolean));
   return card;
 }
 function loopEditor(key,item,markers) {
@@ -1100,7 +1113,7 @@ function timeField(caption,value,update,opts={}) {
 function details(caption, ...children) {
   return make('details',{class:'edit-fields'},make('summary',{text:caption}),children);
 }
-function trackEditor(key,list,item,index,setCursor,ui) {
+function trackEditor(key,list,item,index,setCursor) {
   const updateClip=()=>{const u=controls.get(item.id);if(u)paint(u);};
   const main=make('div',{class:'field-grid'},
     textField(t('Titre affiché'),item.title,value=>item.title=value,{maxLength:160}),
@@ -1115,15 +1128,26 @@ function trackEditor(key,list,item,index,setCursor,ui) {
   const sectionMarks=make('div');
   const refreshMarks=()=>{
     const markers=[...item.markers].sort((a,b)=>a.at-b.at);
+    const {slots}=trackBarSlots(markers);
     sectionMarks.replaceChildren(
-      quiet(t('Clique sur la barre de lecture pour choisir la position d’un repère, puis ajoute sa note.')),
-      make('div',{},markers.map((m,i)=>make('div',{class:'edit-row'},
-        timeField(t('Repère ')+(i+1),m.at,value=>{m.at=Math.min(trackDuration(item),value);updateClip();}),
-        textField(t('Nom'),m.label,value=>m.label=value,{maxLength:100}),
-        textField(t('Note du repère'),m.note,value=>m.note=value,{maxLength:1000}),
-        button(t('Supprimer'),()=>{item.markers=item.markers.filter(x=>x.id!==m.id);refreshMarks();updateClip();})
-      ))),
-      button(t('Ajouter un repère au curseur'),()=>placeTrackBar(key,item,true))
+      make('div',{},markers.map((m,i)=>{
+        const slot=slots.indexOf(m);
+        return make('div',{class:'edit-row'},
+          timeField(slot<0?t('Repère ')+(i+1):barName(slot),m.at,value=>{
+            m.at=Math.min(trackDuration(item),value);
+            updateClip();
+            const control=controls.get(item.id)?.barButtons[slot];
+            if(control)control.textContent=barName(slot)+' · '+clock(m.at,true);
+          }),
+          textField(t('Nom'),m.label,value=>m.label=value,{maxLength:100}),
+          textField(t('Note du repère'),m.note,value=>m.note=value,{maxLength:1000}),
+          button(t('Supprimer'),()=>{
+            item.markers=item.markers.filter(x=>x.id!==m.id);
+            render();
+            controls.get(item.id)?.card.querySelector('.bar-editor')?.setAttribute('open','');
+          })
+        );
+      }))
     );
   };
   refreshMarks();
@@ -1142,8 +1166,9 @@ function trackEditor(key,list,item,index,setCursor,ui) {
       check(t('Fondu sortant'),trans.fadeOut,value=>trans.fadeOut=value),
       check(t('Fondu entrant'),trans.fadeIn,value=>trans.fadeIn=value)),
     make('p',{},button(t('Écouter le raccord'),()=>previewTransition(key,list,index)))):null;
-  ui.barDetails=details(t('Repères et notes'),sectionMarks);
-  return [details(t('Réglages du morceau'),main),ui.barDetails,
+  const barDetails=details(t('Repères et notes'),sectionMarks);
+  barDetails.classList.add('bar-editor');
+  return [details(t('Réglages du morceau'),main),barDetails,
     details(t('Vidéos, costumes, livres et liens'),resourceEditor(item.resources)),transition];
 }
 function editAssetField(caption,accept,kind,current,update) {
