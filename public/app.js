@@ -1,5 +1,6 @@
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=rythme';
-import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=transport';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=compact1';
+import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
+import {markColors, practiceRange, trackBarSlots} from './practice.js?v=compact1';
 import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=transport';
 
 import { mapOrigin } from './map-origin.js?v=rythme';
@@ -26,7 +27,7 @@ let courseTracks=new Map(), lastPlayback;
 let stopSlideshow=null;
 let openedSlide=null, modalURLs=new Set(), pageURLs=new Set(), paintFrame=0;
 let controls=new Map(), statusFields=new Map();
-const cursors=new Map(), waveforms=new Map(), playbackOptions={
+const cursors=new Map(), waveforms=new Map(), analysis=new Map(), practiceOptions=new Map(), playbackOptions={
   students:{enabled:false,audible:true},show:{enabled:false,audible:true}
 };
 const desk=new AudioDesk((id,signal)=>api.asset(id,signal),id=>state.assets[id]?.duration||0,showPlaying);
@@ -99,6 +100,8 @@ function logout() {
   desk.stop();
   desk.dropCache();
   waveforms.clear();
+  analysis.clear();
+  practiceOptions.clear();
   clearURLs(pageURLs);
   closeModal();
   api.logout();
@@ -809,6 +812,11 @@ function paint(u) {
     ctx.fillStyle='#DCEAF6';
     ctx.fillRect(w*start/duration,0,w*(end-start)/duration,h);
   }
+  if(u.options.view!=='wave'&&u.history){
+    paintPitch(ctx,u,w,h);
+    paintMarks(ctx,u,w,h,duration);
+    return;
+  }
   ctx.fillStyle='#8DBBE3';
   ctx.fillRect(0,h/2,w,1);
   const cached=waveforms.get(u.entry.asset);
@@ -822,17 +830,65 @@ function paint(u) {
       ctx.fillRect(x,h/2-amount,1.35,amount*2);
     }
   }
-  for(const m of u.entry.markers){
+  paintMarks(ctx,u,w,h,duration);
+}
+function paintMarks(ctx,u,w,h,duration) {
+  const {slots,remaining}=trackBarSlots(practiceMarkers(u));
+  for(const mark of remaining){
     ctx.fillStyle='#A8262F';
-    ctx.fillRect(Math.min(w-2,w*m.at/duration),0,2,h);
+    ctx.fillRect(Math.min(w-2,w*mark.at/duration),0,2,h);
   }
+  slots.forEach((mark,i)=>{
+    if(!mark)return;
+    ctx.fillStyle=markColors[i];
+    ctx.fillRect(Math.min(w-2,w*mark.at/duration),0,2,h);
+  });
+}
+function paintPitch(ctx,u,w,h) {
+  const {heat,notes,frames,bands,firstMidi}=u.history;
+  const step=w/frames, bandHeight=h/bands;
+  ctx.fillStyle='#edf2f8';
+  ctx.fillRect(0,0,w,h);
+  if(u.options.view==='heat'){
+    for(let x=0;x<frames;x++){
+      for(let band=0;band<bands;band++){
+        const value=heat[x*bands+band]/255;
+        if(value<.16)continue;
+        ctx.fillStyle=value>.65?`rgba(168,38,47,${value})`:`rgba(38,52,79,${value})`;
+        ctx.fillRect(x*step,h-(band+1)*bandHeight,Math.max(1,step+.25),Math.max(1,bandHeight+.25));
+      }
+    }
+    return;
+  }
+  ctx.fillStyle='#8DBBE3';
+  for(let midi=36;midi<firstMidi+bands;midi+=12)ctx.fillRect(0,h-(midi-firstMidi)*bandHeight,w,1);
+  ctx.fillStyle='#A8262F';
+  notes.forEach((note,i)=>{
+    if(note>=firstMidi&&note<firstMidi+bands)ctx.fillRect(i*step,h-(note-firstMidi)*bandHeight,Math.max(2,step+.25),2);
+  });
 }
 function updateCursor(u,timePosition) {
   if(!u)return;
   const duration=trackDuration(u.entry)||1;
   u.line.style.left=Math.min(99.9,100*timePosition/duration)+'%';
   u.canvas.setAttribute('aria-valuenow',String(Math.round(timePosition*100)/100));
-  u.time.textContent=clock(timePosition)+' / '+clock(duration);
+  const time=clock(timePosition)+' / '+clock(duration);
+  if(u.time.textContent!==time)u.time.textContent=time;
+  u.position=timePosition;
+  updateNote(u,timePosition);
+}
+function updateNote(u, at) {
+  if(!u.note)return;
+  u.note.hidden=u.options.view!=='notes';
+  if(u.note.hidden)return;
+  const notes=u.history?.notes;
+  const index=Math.floor(at/Math.max(.01,trackDuration(u.entry))*(notes?.length??0));
+  const midi=notes?.[Math.max(0,Math.min(notes.length-1,index))];
+  const names=currentLanguage()==='en'?
+    ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B']:
+    ['Do','Do♯','Re','Mi♭','Mi','Fa','Fa♯','Sol','La♭','La','Si♭','Si'];
+  const result=midi?names[midi%12]+(Math.floor(midi/12)-1):'–';
+  if(u.note.textContent!==result)u.note.textContent=result;
 }
 function pauseButton(key) {
   return button(t('Pause'),()=>desk.togglePause(key),{disabled:true});
@@ -845,11 +901,16 @@ function updatePauseButton(control,enabled) {
 }
 function showPlaying(event) {
   lastPlayback=event;
-  for(const [key,{output,pause}] of statusFields){
+  for(const [key,{output,pause,jumps}] of statusFields){
     const text=event.player===key?event.message:event.player?'':event.message||'';
     if(output.textContent!==text)output.textContent=text;
     output.dataset.count=String(Boolean(event.countdown&&event.player===key));
     updatePauseButton(pause,event.player===key&&desk.transportReady);
+    for(const jump of jumps??[]){
+      const active=event.player===key&&(event.entryId===jump.dataset.track||event.active?.some(row=>row.id===jump.dataset.track));
+      if(active)jump.setAttribute('aria-current','true');
+      else jump.removeAttribute('aria-current');
+    }
   }
   const active=new Map((event.active||[]).map(row=>[row.id,row.time]));
   for(const [id,jump] of courseTracks){
@@ -862,11 +923,18 @@ function showPlaying(event) {
     const progress=u.entry.id===event.entryId&&!event.active?.length?event.message||'':'';
     if(u.progress.textContent!==progress)u.progress.textContent=progress;
     const isCurrent=now!==undefined&&u.key===event.player;
-    updatePauseButton(u.pause,u.key===event.player&&desk.transportReady&&(isCurrent||u.entry.id===event.entryId));
-    u.card.classList.toggle('playing',isCurrent);
+    const selectedTrack=u.key===event.player&&(isCurrent||u.entry.id===event.entryId);
+    updatePauseButton(u.pause,selectedTrack&&desk.transportReady);
+    const playing=selectedTrack&&!desk.paused;
+    u.start.classList.toggle('active-play',playing);
+    const caption=t(playing?'Repartir du début':'Lire');
+    if(u.start.textContent!==caption)u.start.textContent=caption;
+    u.card.classList.toggle('playing',playing);
     if(isCurrent){
+      if(!u.wasPlaying)void loadTempo(u);
       if(!u.wasPlaying&&!waveforms.has(u.entry.asset)&&!state.assets[u.entry.asset]?.peaks)void waveFor(u.entry).catch(()=>{});
-      updateCursor(u,now);
+      if(event.ended)cursors.set(u.entry.id,now);
+      if(!u.pendingSeek)updateCursor(u,now);
     }else if(u.wasPlaying){
       updateCursor(u,cursorOf(u.entry));
     }
@@ -878,13 +946,6 @@ window.addEventListener('resize',()=>{
   paintFrame=requestAnimationFrame(()=>{for(const u of controls.values())paint(u);});
 });
 
-function playFrom(key,entry,at=entry.start??0,includeCountdown=false) {
-  const playback=structuredClone(entry);
-  const end=playback.end??trackDuration(entry);
-  if(at>=end) playback.end=null;
-  playback.start=at;
-  desk.play(key,[playback],playerSettings(key,includeCountdown));
-}
 function previewTransition(key,list,index) {
   const rows=trimPlanForPreview(planSequence(list,track=>state.assets[track]?.duration||0),index);
   desk.play(key,[],{rows});
@@ -905,33 +966,100 @@ function renderPlayer(key,list,editing=false) {
     head.append(wrap(button(t('Ajouter depuis la bibliothèque'),()=>pickFromLibrary(key,list)),
       dropButton(key,list)));
   }
+  const tracks=list.map((entry,i)=>renderTrack(key,list,entry,i,editing));
+  const jumps=tracks.map((track,i)=>button(String(i+1),()=>{
+    track.scrollIntoView({block:'start'});
+    track.focus({preventScroll:true});
+  },{'aria-label':String(i+1)+' · '+itemTitle(list[i]),
+    title:itemTitle(list[i]),dataset:{track:list[i].id}}));
+  statusFields.get(key).jumps=jumps;
   return make('section',{class:'player','aria-label':labels[key]},head,
-    list.map((entry,i)=>renderTrack(key,list,entry,i,editing)),
-    list.length?null:quiet(t('Aucun morceau dans ce lecteur.')));
-}
-function trackBarSlots(markers) {
-  const slots=Array(7).fill(null), remaining=[];
-  for(const mark of markers){
-    const slot=Number(/^bar-([1-7])-/.exec(mark.id)?.[1])-1;
-    if(Number.isNaN(slot)||slots[slot])remaining.push(mark);
-    else slots[slot]=mark;
-  }
-  return {slots:slots.map(mark=>mark??remaining.shift()??null),remaining};
+    tracks.length?make('div',{class:'player-body'},
+      make('div',{class:'player-tracks'},tracks),
+      make('nav',{class:'track-rail','aria-label':t('Accès aux pistes')},jumps)):
+      quiet(t('Aucun morceau dans ce lecteur.')));
 }
 const barName=index=>t('Barre ')+(index+1);
-function placeTrackBar(key,item,index) {
-  const at=Math.round(currentPosition(key,item)*100)/100;
-  const nextDraft=draft??structuredClone(course());
-  const target=nextDraft.players[key].find(entry=>entry.id===item.id);
-  if(!target||trackBarSlots(target.markers).slots[index])return;
-  if(target.markers.some(mark=>Math.abs(mark.at-at)<.02))return notify(t('Il y a déjà un repère à cet endroit.'));
-  // Keep the chosen number when the server sorts markers by time.
-  target.markers.push({id:'bar-'+(index+1)+'-'+uid(),at,label:'',note:''});
-  draft=nextDraft;
-  render();
-  controls.get(item.id)?.barButtons[index]?.focus({preventScroll:true});
-  notify(barName(index)+' · '+clock(at,true)+t('. Enregistre le cours pour la conserver.'));
+
+function optionsFor(item) {
+  if(!practiceOptions.has(item.id)){
+    let marks=[];
+    if(!isAdmin()&&!demo&&!tour){
+      try{
+        marks=JSON.parse(localStorage.getItem('che-practice-'+item.id)||'[]')
+          .filter(mark=>/^bar-[1-8]-/.test(mark?.id)&&Number.isFinite(mark.at)&&mark.at>=0)
+          .slice(0,8);
+      }catch{}
+    }
+    practiceOptions.set(item.id,{marks,mode:'',view:'wave',rate:1,db:0,click:false});
+  }
+  return practiceOptions.get(item.id);
 }
+function practiceMarkers(u) {
+  if(isAdmin())return u.entry.markers;
+  const {slots}=trackBarSlots(u.entry.markers);
+  return [...u.entry.markers,...u.options.marks.filter(mark=>!slots[Number(mark.id[4])-1])];
+}
+
+function startPractice(u, at, {fromMark=false, count=false, seek=false}={}) {
+  const {key,entry,options}=u, duration=trackDuration(entry);
+  if(!duration)return;
+  at=Math.max(0,Math.min(duration-.05,at));
+  u.pendingSeek=false;
+  const current=seek&&desk.player===key&&desk.trackId===entry.id ? desk.practice : null;
+  const range=current&&at>=current.start&&at<current.end ?
+    {start:current.start,end:current.end,loop:current.loop,offset:at} :
+    practiceRange(entry,duration,at,practiceMarkers(u),fromMark?options.mode:'',!fromMark&&!seek);
+  cursors.set(entry.id,range.offset??range.start);
+  updateCursor(u,cursorOf(entry));
+  void desk.playPractice(key,entry,range,{...playerSettings(key,count),rate:options.rate,db:options.db,
+    click:options.click?tempoOf(u):null});
+  void loadTempo(u);
+}
+
+function refreshBar(u,index) {
+  const mark=trackBarSlots(practiceMarkers(u)).slots[index], control=u.barButtons[index];
+  control.replaceChildren(document.createTextNode(String(index+1)),make('small',{text:mark?clock(mark.at):'–'}));
+  control.title=(mark?.label||barName(index))+(mark?' · '+clock(mark.at)+(mark.note?' · '+mark.note:''):' · '+t('Poser'));
+  control.setAttribute('aria-label',control.title);
+  control.dataset.set=String(Boolean(mark));
+}
+
+function useBar(u,index) {
+  const existing=trackBarSlots(practiceMarkers(u)).slots[index];
+  if(existing){
+    if(existing.note)notify(existing.note);
+    startPractice(u,existing.at,{fromMark:true});
+    return;
+  }
+  const at=Math.max(0,Math.min(trackDuration(u.entry)-.05,currentPosition(u.key,u.entry)));
+  if(practiceMarkers(u).some(mark=>Math.abs(mark.at-at)<.02))return notify(t('Il y a déjà un repère à cet endroit.'));
+  const mark={id:'bar-'+(index+1)+'-'+uid(),at,label:'',note:''};
+  if(isAdmin()){
+    if(!draft){
+      draft=structuredClone(course());
+      const target=draft.players[u.key].find(entry=>entry.id===u.entry.id);
+      if(!target)return;
+      target.markers.push(mark);
+      render();
+      u=controls.get(u.entry.id);
+    }else{
+      u.entry.markers.push(mark);
+      u.refreshMarkEditor?.();
+    }
+    notify(t('Enregistre le cours pour partager la marque.'));
+  }else{
+    u.options.marks.push(mark);
+    if(!tour&&!demo){
+      try{localStorage.setItem('che-practice-'+u.entry.id,JSON.stringify(u.options.marks));}catch{}
+    }
+  }
+  refreshBar(u,index);
+  paint(u);
+  u.barButtons[index].focus({preventScroll:true});
+  startPractice(u,mark.at,{fromMark:true});
+}
+
 function duplicateTrack(item, sourcePlayer) {
   const source = course();
   const otherCourses = state.courses
@@ -992,31 +1120,51 @@ function renderTrack(key,list,item,index,editing) {
   const card=make('article',{class:'track',tabIndex:-1});
   const progress=make('p',{class:'track-progress',role:'status'});
   const teacher=isAdmin();
-  const pause=teacher?pauseButton(key):null;
-  const ui={canvas,time,line,card,progress,entry:item,key,pause,barButtons:[],wasPlaying:false};
-  controls.set(item.id,ui);
-  const waveform=button(t('Afficher la forme d’onde'),async()=>{
-    waveform.disabled=true;
-    try{await waveFor(item);waveform.hidden=true;}
-    catch(error){handle(error);}
-    finally{waveform.disabled=false;}
-  },{hidden:waveforms.get(item.asset) instanceof Float32Array || Boolean(state.assets[item.asset]?.peaks)});
+  const options=optionsFor(item);
+  let u;
+  const pause=button(t('Pause'),()=>{
+    if(u.pendingSeek){
+      u.pendingSeek=false;
+      startPractice(u,cursorOf(item),{seek:true});
+    }else void desk.togglePause(key);
+  },{disabled:true,class:'practice-pause'});
+  const start=button(t('Lire'),()=>{
+    const playing=desk.player===key&&!desk.paused&&(desk.trackId===item.id||u.wasPlaying);
+    u.pendingSeek=false;
+    const position=playing ? item.start??0 : cursorOf(item);
+    startPractice(u,position>=duration-.05?item.start??0:position,{count:!playing,seek:!playing&&u.manualCursor});
+    u.manualCursor=false;
+  },{class:'primary',disabled:!duration});
+  const note=make('output',{class:'practice-note',hidden:true,'aria-label':t('Notes estimées')});
+  u={canvas,time,line,card,progress,entry:item,key,pause,start,options,note,barButtons:[],wasPlaying:false};
+  controls.set(item.id,u);
   const setCursor=value=>{
-    cursors.set(item.id,Math.max(0,Math.min(duration,value)));
-    updateCursor(ui,cursorOf(item));
+    const at=Math.max(0,Math.min(duration,value));
+    cursors.set(item.id,at);
+    u.manualCursor=true;
+    updateCursor(u,at);
+    if(desk.player!==key||!(desk.trackId===item.id||u.wasPlaying))return;
+    if(desk.paused)u.pendingSeek=true;
+    else startPractice(u,at,{seek:true});
   };
   canvas.addEventListener('click',event=>{
     const box=canvas.getBoundingClientRect();
     setCursor((event.clientX-box.left)*duration/box.width);
   });
+  canvas.addEventListener('pointermove',event=>{
+    if(options.view!=='notes'||!u.history)return;
+    const box=canvas.getBoundingClientRect();
+    updateNote(u,(event.clientX-box.left)*duration/box.width);
+  });
+  canvas.addEventListener('pointerleave',()=>updateNote(u,u.position??0));
   canvas.addEventListener('keydown',event=>{
     const values={ArrowLeft:-1,ArrowRight:1,ArrowDown:-1,ArrowUp:1,Home:-duration,End:duration};
     if(Object.hasOwn(values,event.key)){
       event.preventDefault();
-      setCursor(cursorOf(item)+values[event.key]);
+      setCursor(currentPosition(key,item)+values[event.key]);
     }
   });
-  updateCursor(ui,cursorOf(item));
+  updateCursor(u,cursorOf(item));
   const numberEdit=make('input',{type:'number',min:1,max:list.length,step:1,value:index+1,class:'order-input',
     'aria-label':t('Position de ')+itemTitle(item),
     onchange:event=>{
@@ -1029,65 +1177,216 @@ function renderTrack(key,list,item,index,editing) {
     editing?wrap(numberEdit,button(t('Dupliquer'),()=>duplicateTrack(item,key),{'aria-haspopup':'dialog'}),button(t('Retirer'),()=>{list.splice(index,1);desk.stop();render();})):
       key==='students'?make('span',{class:'sequence-label',text:item.used?t('Utilisé en cours'):t('Prévu, non utilisé')}):null);
   const markers=[...item.markers].sort((a,b)=>a.at-b.at);
-  const {slots,remaining}=trackBarSlots(markers);
-  if(teacher)ui.barButtons=slots.map((mark,i)=>button(
-    barName(i)+' · '+(mark?clock(mark.at,true):t('Poser')),
-    ()=>{
-      if(!mark){placeTrackBar(key,item,i);return;}
-      setCursor(mark.at);
-      playFrom(key,item,mark.at);
-    },{class:mark?'mark':'plain',title:mark?.note||mark?.label||'',disabled:!duration}));
-  const generalMarks=teacher?remaining:markers;
-  const markerLine=generalMarks.length?wrap(generalMarks.map((mark,i)=>button(t('Repère ')+(i+1)+' · '+(mark.label||clock(mark.at,true)),()=>{
-    if(teacher){setCursor(mark.at);playFrom(key,item,mark.at);return;}
-    const panel=make('div',{},quiet(clock(mark.at,true)),mark.note?make('p',{class:'session-note',text:mark.note}):null,
-      wrap(button(t('Lire depuis ce repère'),()=>{closeModal();setCursor(mark.at);playFrom(key,item,mark.at);},{class:'primary'}),
-      button(t('Placer le curseur ici'),()=>{setCursor(mark.at);closeModal();})));
-    openModal(mark.label||t('Repère ')+(i+1),panel);
-  },{class:'mark',title:mark.note||mark.label||clock(mark.at,true)}))):null;
-  const start=button(t('Lire'),()=>playFrom(key,item,cursorOf(item),true),{class:'primary'});
-  const restart=teacher?button(t('Repartir du début'),()=>{
-    const beginning=item.start??0;
-    setCursor(beginning);
-    playFrom(key,item,beginning);
-  }):null;
-  const loops=make('details',{},make('summary',{text:t('Boucle entre deux points')}),loopEditor(key,item,markers));
+  const {remaining}=trackBarSlots(markers);
+  u.barButtons=markColors.map((color,index)=>{
+    const control=button('',()=>useBar(u,index),{class:'mark practice-mark',disabled:!duration});
+    control.style.setProperty('--mark-color',color);
+    return control;
+  });
+  u.barButtons.forEach((_,index)=>refreshBar(u,index));
+  const markerLine=remaining.length?wrap(remaining.map(mark=>button(
+    mark.label||clock(mark.at),()=>startPractice(u,mark.at,{fromMark:true}),
+    {class:'mark',title:mark.note||mark.label||clock(mark.at)}))):null;
+  const modeControls={};
+  const modeDetail=(mode,short,caption)=>{
+    const field=make('input',{type:'checkbox',checked:options.mode===mode,onchange:event=>{
+      options.mode=event.target.checked?mode:'';
+      for(const [name,control] of Object.entries(modeControls)){
+        control.field.checked=name===options.mode;
+        control.disclosure.dataset.selected=String(control.field.checked);
+      }
+    }});
+    const disclosure=make('details',{class:'practice-mode',dataset:{selected:String(field.checked)}},
+      make('summary',{text:short,title:caption}),make('label',{class:'check'},field,caption));
+    modeControls[mode]={field,disclosure};
+    return disclosure;
+  };
+  const modes=make('div',{class:'practice-modes'},
+    modeDetail('finish','FIN',t('Arrêter au repère suivant')),
+    modeDetail('loop',t('BOUC'),t('Répéter jusqu’au repère suivant')));
+  u.bpmButton=button('BPM',async()=>{
+    options.click=!options.click;
+    const requested=options.click;
+    updateTempoButton(u);
+    if(!requested){
+      desk.updatePractice(key,item.id,{click:null});
+      return;
+    }
+    // Unlock sound within the tap even if tempo analysis is still running.
+    if(desk.player!==key||desk.trackId!==item.id){
+      const at=currentPosition(key,item);
+      startPractice(u,at>=duration-.05?(item.start??0):at);
+    }
+    await loadTempo(u);
+    if(!options.click)return;
+    if(!tempoOf(u)){
+      options.click=false;
+      updateTempoButton(u);
+      notify(t('Tempo indéterminé.'));
+    }
+    desk.updatePractice(key,item.id,{click:options.click?tempoOf(u):null});
+  },{class:'practice-bpm','aria-pressed':String(options.click),disabled:!duration});
+  updateTempoButton(u);
+  const view=make('select',{'aria-label':t('Vue du signal audio'),class:'practice-view',
+    onchange:async event=>{
+      options.view=event.target.value;
+      updateNote(u,u.position??0);
+      paint(u);
+      if(options.view!=='wave'){
+        view.disabled=true;
+        progress.textContent=t('Analyse des hauteurs…');
+        try{
+          u.history=await analysisFor(item,true);
+          updateNote(u,u.position??0);
+          paint(u);
+        }catch(error){handle(error);}
+        finally{
+          if(progress.textContent===t('Analyse des hauteurs…'))progress.textContent='';
+          view.disabled=false;
+        }
+      }else if(!state.assets[item.asset]?.peaks)void waveFor(item).catch(handle);
+    }},
+    [['wave','Onde'],['heat','Spectrogramme'],['notes','Notes estimées']].map(([value,caption])=>
+      make('option',{value,text:t(caption),selected:options.view===value})));
+  if(options.view!=='wave')void analysisFor(item,true).then(history=>{u.history=history;updateNote(u,u.position??0);paint(u);},()=>{});
+  const sliders=make('div',{class:'practice-sliders'},
+    practiceSlider(u,'rate',t('Vitesse'),.5,1,.05,value=>Math.round(value*100)+' %'),
+    practiceSlider(u,'db',t('Volume'),-36,0,1,value=>value+' dB'));
+  const loops=teacher?make('details',{class:'teacher-loop'},make('summary',{text:t('Boucle entre deux points')}),
+    loopEditor(u,markers)):null;
+  const tempoEditor=teacher?make('details',{class:'teacher-tempo'},make('summary',{text:t('Corriger le BPM')}),editTempo(u)):null;
   const resourceButtons=make('div',{class:'tools track-resources',role:'group','aria-label':t('Ressources de ')+itemTitle(item)},
     button(t('Carte de France'),()=>place(item),{'aria-haspopup':'dialog'}),
     Object.entries(trackResourceGroups)
       .filter(([kind])=>kind!=='link'||item.resources.some(resource=>resource.kind==='link'))
       .map(([kind,{label}])=>button(label,()=>trackResources(item,kind),{'aria-haspopup':'dialog'})));
-  card.append(...[rowTitle,make('div',{class:'plot'},canvas,line),
-    wrap(start,pause,restart,button(t('Arrêter'),()=>desk.stop(t('Lecture arrêtée.'))),time,waveform,
-      markers.length?button(t('Lire au repère suivant'),()=>{
-        const next=markers.find(x=>x.at>currentPosition(key,item)+.025);
-        if(next){setCursor(next.at);playFrom(key,item,next.at);}
-        else notify(t('Tu es au dernier repère.'));
-      }):null),
-    progress,teacher?make('div',{class:'tools',role:'group','aria-label':t('Barres de lecture')},ui.barButtons):null,
-    markerLine,loops,item.details?make('p',{class:'session-note note',text:item.details}):null,
+  card.append(...[rowTitle,make('div',{class:'plot practice-plot'},canvas,line),
+    make('div',{class:'tools practice-transport'},start,pause,time,u.bpmButton,view,note),
+    make('div',{class:'practice-marks'},u.barButtons),modes,sliders,
+    progress,markerLine,loops,tempoEditor,item.details?make('p',{class:'session-note note',text:item.details}):null,
     resourceButtons,
     editing?trackEditor(key,list,item,index,setCursor):null].flat(Infinity).filter(Boolean));
   return card;
 }
-function loopEditor(key,item,markers) {
-  const select=(selectedValue)=>make('select',{},make('option',{value:'',text:t('Saisie manuelle')}),
-    markers.map((p,i)=>make('option',{value:String(i),text:(p.label||t('Repère ')+(i+1))+' · '+clock(p.at,true),selected:String(i)===selectedValue})));
-  const a=make('input',{type:'text',inputMode:'decimal',value:clock(markers[0]?.at??cursorOf(item),true),'aria-label':t('Temps A')});
-  const b=make('input',{type:'text',inputMode:'decimal',value:clock(markers[1]?.at??(item.end??trackDuration(item)),true),'aria-label':t('Temps B')});
-  const from=select(markers.length?'0':''), to=select(markers.length>1?'1':'');
+
+function practiceSlider(u,key,caption,min,max,step,format) {
+  const value=make('output',{text:format(u.options[key])});
+  const field=make('input',{type:'range',min,max,step,value:u.options[key],
+    'aria-label':caption,'aria-valuetext':value.textContent,oninput:event=>{
+      u.options[key]=Number(event.target.value);
+      value.textContent=format(u.options[key]);
+      field.setAttribute('aria-valuetext',value.textContent);
+      desk.updatePractice(u.key,u.entry.id,{[key]:u.options[key]});
+    }});
+  return make('label',{class:'practice-slider'},make('span',{},caption,value),field);
+}
+
+function analysisFor(item,history) {
+  const key=item.asset+(history?':pitch':':tempo');
+  if(analysis.has(key))return analysis.get(key);
+  const task=desk.buffer(item.asset).then(buffer=>new Promise((resolve,reject)=>{
+    const stride=Math.max(1,Math.floor(buffer.sampleRate/10500)), rate=buffer.sampleRate/stride;
+    const length=Math.floor((history?buffer.length:Math.min(buffer.length,buffer.sampleRate*120))/stride);
+    const samples=new Float32Array(length);
+    const channels=Array.from({length:Math.min(2,buffer.numberOfChannels)},(_,i)=>buffer.getChannelData(i));
+    for(let i=0;i<length;i++){
+      let sum=0;
+      for(const channel of channels)for(let j=0;j<stride;j++)sum+=channel[i*stride+j];
+      samples[i]=sum/(stride*channels.length);
+    }
+    const worker=new Worker(new URL('./audio-analysis.js?v=compact1',import.meta.url),{type:'module'});
+    worker.onmessage=event=>{worker.terminate();resolve(event.data);};
+    worker.onerror=()=>{worker.terminate();reject(new Error(t('Analyse audio indisponible.')));};
+    worker.postMessage({samples,rate,history},[samples.buffer]);
+  })).catch(error=>{analysis.delete(key);throw error;});
+  analysis.set(key,task);
+  if(analysis.size>20)analysis.delete(analysis.keys().next().value);
+  return task;
+}
+
+function tempoOf(u) {
+  const {bpm,phase}=u.entry.practice??{};
+  const value=bpm??u.tempo?.bpm;
+  return value ? {bpm:value,phase:phase??u.tempo?.phase??0} : null;
+}
+function updateTempoButton(u){
+  const tempo=tempoOf(u);
+  u.bpmButton.textContent=tempo?Math.round(tempo.bpm*10)/10+' BPM':'BPM';
+  u.bpmButton.setAttribute('aria-pressed',String(u.options.click));
+  u.bpmButton.title=t('Écouter la pulsation');
+}
+async function loadTempo(u){
+  try{
+    const {tempo}=await analysisFor(u.entry,false);
+    for(const target of controls.values()){
+      if(target.entry.asset!==u.entry.asset)continue;
+      target.tempo=tempo;
+      updateTempoButton(target);
+      if(target.options.click)desk.updatePractice(target.key,target.entry.id,{click:tempoOf(target)});
+    }
+  }catch{}
+}
+
+function savePracticeSettings(u,values) {
+  if(!isAdmin())return;
+  const needsRender=!draft;
+  draft??=structuredClone(course());
+  const entry=draft.players[u.key].find(item=>item.id===u.entry.id);
+  if(!entry)return;
+  entry.practice={...entry.practice,...values};
+  if(needsRender){
+    render();
+    u=controls.get(entry.id);
+  }
+  updateTempoButton(u);
+  desk.updatePractice(u.key,entry.id,{click:u.options.click?tempoOf(u):null});
+  notify(t('Enregistre le cours pour partager ce réglage.'));
+}
+
+function editTempo(u) {
+  const settings=u.entry.practice??{};
+  const bpm=make('input',{type:'number',min:35,max:240,step:.1,value:settings.bpm??'',
+    placeholder:t('Automatique')});
+  const phase=make('input',{type:'text',inputMode:'decimal',value:settings.phase==null?'':clock(settings.phase,true),
+    placeholder:t('Automatique')});
+  return wrap(label('BPM',bpm),label(t('Premier battement'),phase),button(t('Appliquer'),()=>{
+    const value=bpm.valueAsNumber, at=seconds(phase.value);
+    if((bpm.value&&!bpm.checkValidity())||(phase.value.trim()&&(at===null||at<0||at>trackDuration(u.entry)))){
+      return notify(t('Vérifie le tempo et le premier battement.'));
+    }
+    savePracticeSettings(u,{bpm:Number.isFinite(value)?value:null,phase:at});
+  }));
+}
+
+function loopEditor(u,markers) {
+  const {entry}=u;
+  const bounds=entry.practice?.loop;
+  const select=()=>make('select',{},make('option',{value:'',text:t('Saisie manuelle')}),
+    markers.map((p,i)=>make('option',{value:String(i),text:(p.label||t('Repère ')+(i+1))+' · '+clock(p.at)})));
+  const a=make('input',{type:'text',inputMode:'decimal',value:clock(bounds?.[0]??markers[0]?.at??cursorOf(entry),true),'aria-label':t('Temps A')});
+  const b=make('input',{type:'text',inputMode:'decimal',value:clock(bounds?.[1]??markers[1]?.at??(entry.end??trackDuration(entry)),true),'aria-label':t('Temps B')});
+  const from=select(), to=select();
   from.onchange=()=>{if(from.value!=='')a.value=clock(markers[Number(from.value)].at,true);};
   to.onchange=()=>{if(to.value!=='')b.value=clock(markers[Number(to.value)].at,true);};
   a.oninput=()=>from.value='';
   b.oninput=()=>to.value='';
+  const save=make('input',{type:'checkbox',checked:Boolean(bounds)});
   return make('div',{},make('div',{class:'field-grid'},label(t('De A'),from),label(t('À B'),to),
-    make('div',{},a,button(t('A au curseur'),()=>{a.value=clock(currentPosition(key,item),true);from.value='';})),
-    make('div',{},b,button(t('B au curseur'),()=>{b.value=clock(currentPosition(key,item),true);to.value='';}))),
-    make('p',{},button(t('Lancer la boucle'),()=>{
-      const start=seconds(a.value),end=seconds(b.value);
-      if(start===null||end===null||end<=start)return notify(t('Vérifie les deux bornes de la boucle.'));
-      desk.loop(key,item,start,end,playerSettings(key));
-    })));
+    make('div',{},a,button(t('A au curseur'),()=>{a.value=clock(currentPosition(u.key,entry),true);from.value='';})),
+    make('div',{},b,button(t('B au curseur'),()=>{b.value=clock(currentPosition(u.key,entry),true);to.value='';}))),
+    wrap(make('label',{class:'check'},save,t('Partager cette boucle avec les élèves')),
+      button(t('Lancer la boucle'),()=>{
+        const start=seconds(a.value),end=seconds(b.value);
+        if(start===null||end===null||start<0||end-start<.1||end>trackDuration(entry)+.01)return notify(t('Vérifie les deux bornes de la boucle.'));
+        void desk.playPractice(u.key,entry,{start,end,loop:true},{rate:u.options.rate,db:u.options.db,
+          click:u.options.click?tempoOf(u):null});
+      }),
+      button(t('Appliquer'),()=>{
+        if(!save.checked)return savePracticeSettings(u,{loop:null});
+        const start=seconds(a.value),end=Math.min(trackDuration(entry),seconds(b.value)??0);
+        if(start===null||start<0||end-start<.1)return notify(t('Vérifie les deux bornes de la boucle.'));
+        savePracticeSettings(u,{loop:[start,end]});
+      })));
 }
 function textField(caption,value,update,options={}) {
   const input=make('input',{type:'text',value:value??'',oninput:e=>update(e.target.value),...options});
@@ -1136,8 +1435,8 @@ function trackEditor(key,list,item,index,setCursor) {
           timeField(slot<0?t('Repère ')+(i+1):barName(slot),m.at,value=>{
             m.at=Math.min(trackDuration(item),value);
             updateClip();
-            const control=controls.get(item.id)?.barButtons[slot];
-            if(control)control.textContent=barName(slot)+' · '+clock(m.at,true);
+            const ui=controls.get(item.id);
+            if(ui&&slot>=0)refreshBar(ui,slot);
           }),
           textField(t('Nom'),m.label,value=>m.label=value,{maxLength:100}),
           textField(t('Note du repère'),m.note,value=>m.note=value,{maxLength:1000}),
@@ -1150,6 +1449,8 @@ function trackEditor(key,list,item,index,setCursor) {
       }))
     );
   };
+  const ui=controls.get(item.id);
+  if(ui)ui.refreshMarkEditor=refreshMarks;
   refreshMarks();
   const trans=item.transition;
   const next=list[index+1];

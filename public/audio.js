@@ -1,4 +1,5 @@
-import { t } from './i18n.js?v=rythme';
+import {practicePosition} from './practice.js?v=compact1';
+import { t } from './i18n.js?v=compact1';
 export function seconds(value) {
   if (typeof value === 'number') return Number.isFinite(value) ? Math.max(0,value) : null;
   const raw=String(value??'').trim().replace(',','.');
@@ -118,7 +119,9 @@ export class AudioDesk {
   dropCache() { this.cache.clear(); }
 
   position(player,entryId) {
-    return this.player===player?this.current?.find(row=>row.id===entryId)?.time:undefined;
+    if(this.player!==player)return undefined;
+    if(this.trackId===entryId&&this.practice)return practicePosition(this.practice,this.context.currentTime);
+    return this.current?.find(row=>row.id===entryId)?.time;
   }
 
   async togglePause(player) {
@@ -148,6 +151,7 @@ export class AudioDesk {
   stop(message='') {
     const entryId=this.trackId;
     this.trackId=null;
+    this.practice=null;
     this.generation++;
     window.clearInterval(this.scheduler);
     for(const node of this.nodes){
@@ -333,8 +337,33 @@ export class AudioDesk {
       source.start(t,i%2===0?0:offset,grain*.76);
     }
   }
-  async loop(player, entry, a, b, settings={}) {
+  updatePractice(player, id, options) {
+    if(this.player!==player||this.trackId!==id||!this.practice)return;
+    const session=this.practice;
+    if(options.rate!==undefined){
+      const now=this.context.currentTime;
+      if(now>=session.at){
+        session.offset=practicePosition(session,now);
+        session.at=now;
+      }
+      session.rate=options.rate;
+      session.source.playbackRate.value=options.rate;
+      session.lastBeat=null;
+      session.lastClickPosition=null;
+    }
+    if(options.db!==undefined)session.gain.gain.value=session.volume*10**(options.db/20);
+    if(options.click!==undefined){
+      session.click=options.click;
+      session.lastBeat=null;
+    }
+  }
+
+  loop(player, entry, a, b, settings={}) {
     if(!(b-a>=.05))return this.stop(t('Choisis deux points distincts, du premier au dernier.'));
+    return this.playPractice(player,entry,{start:a,end:b,loop:true},settings);
+  }
+
+  async playPractice(player, entry, range, settings={}) {
     this.stop();
     const generation=this.generation;
     this.player=player;
@@ -345,26 +374,47 @@ export class AudioDesk {
       if(generation!==this.generation)return;
       const buffer=await this.buffer(entry.asset);
       if(generation!==this.generation)return;
-      const start=clamp(a,0,buffer.duration), end=clamp(b,start,buffer.duration);
-      if(end-start<.05)return this.stop(t('La boucle est trop courte.'));
+      const end=clamp(range.end,.05,buffer.duration), start=clamp(range.start,0,end-.05);
+      const offset=clamp(range.offset??start,start,end-.01);
       const source=this.context.createBufferSource(), gain=this.context.createGain();
       source.buffer=buffer;
-      source.loop=true;
+      source.playbackRate.value=settings.rate??1;
+      source.loop=range.loop;
       source.loopStart=start;
       source.loopEnd=end;
-      gain.gain.value=entry.volume??1;
+      const volume=entry.volume??1;
+      gain.gain.value=volume*10**((settings.db??0)/20);
       source.connect(gain).connect(this.context.destination);
       const at=this.startTime(settings.count??0,settings.audible);
+      const session={source,gain,start,end,offset,at,rate:settings.rate??1,click:settings.click,loop:range.loop,volume};
+      this.practice=session;
       this.keep(source,()=>gain.disconnect());
-      source.start(at,start);
+      if(range.loop)source.start(at,offset);
+      else source.start(at,offset,end-offset);
       this.transportReady=true;
       const render=()=>{
         if(generation!==this.generation)return;
-        const elapsed=this.context.currentTime-at;
-        const countdown=settings.count && elapsed<0?Math.min(settings.count,Math.ceil(-elapsed)):0;
-        this.current=elapsed<0?[]:[{id:entry.id,time:start+elapsed%(end-start)}];
+        const now=this.context.currentTime;
+        const position=practicePosition(session,now);
+        if(!session.loop&&position>=end){
+          this.onState({player,entryId:entry.id,active:[{id:entry.id,time:end}],ended:true,message:''});
+          this.stop();
+          return;
+        }
+        const countdown=settings.count&&now<at?Math.min(settings.count,Math.ceil(at-now)):0;
+        if(!this.paused&&now>=at&&session.click){
+          const {bpm,phase}=session.click;
+          const beat=Math.floor((position-phase)*bpm/60);
+          if(beat!==session.lastBeat||position<session.lastClickPosition){
+            const next=phase+beat*60/bpm;
+            if(beat>=0&&(position-next)/session.rate<.085)this.beep(now+.005,false);
+            session.lastBeat=beat;
+          }
+          session.lastClickPosition=position;
+        }
+        this.current=now<at?[]:[{id:entry.id,time:position}];
         this.onState({player,countdown,entryId:entry.id,active:this.current,
-          message:this.paused?t('Lecture en pause'):countdown?t('Départ dans ')+countdown+' s':elapsed<0?t('Prêt…'):t('Boucle en cours')});
+          message:this.paused?t('Lecture en pause'):countdown?t('Départ dans ')+countdown+' s':now<at?t('Prêt…'):''});
         window.requestAnimationFrame(render);
       };
       render();
@@ -372,4 +422,5 @@ export class AudioDesk {
       if(generation===this.generation)this.stop(t('Ce passage n’a pas pu être lu. ')+(error?.message||''));
     }
   }
+
 }

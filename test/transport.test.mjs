@@ -7,6 +7,7 @@ test('pause et reprise conservent la position et la boucle active', async t => {
   const state=[];
   const starts=[];
   const source={
+    playbackRate:{},
     connect:gain=>gain,
     disconnect(){},
     start(...args){starts.push(args);},
@@ -76,4 +77,33 @@ test('un chargement audio expiré est annulé et peut être relancé', async t =
   await assert.rejects(loading,/demasiado|trop de temps|too long/);
   assert.equal(signal.aborted,true);
   assert.equal(desk.cache.has('audio'),false);
+});
+
+test('les huit marques, la fin sur la marque suivante et la boucle partagée', async()=>{
+  const {trackBarSlots,practiceRange,practicePosition}=await import('../public/practice.js');
+  const item={end:null,practice:{loop:[3,6]}};
+  const first={id:'bar-1-x',at:14},earlier={id:'bar-8-x',at:9},next={id:'bar-3-x',at:17};
+  const markers=[earlier,first,next];
+  assert.equal(trackBarSlots(markers).slots[7],earlier);
+  assert.equal(trackBarSlots(markers).slots[0],first);
+  assert.deepEqual(practiceRange(item,30,14,markers,'finish',false),{start:14,end:17,loop:false});
+  assert.deepEqual(practiceRange(item,30,17,markers,'loop',false),{start:17,end:30,loop:true});
+  assert.deepEqual(practiceRange(item,30,14,markers,'',false),{start:14,end:30,loop:false});
+  assert.deepEqual(practiceRange(item,30,0,markers,'',true),{start:3,end:6,loop:true});
+  assert.equal(practicePosition({start:3,end:6,offset:4,at:11,rate:.5,loop:true},16),3.5);
+});
+
+test('le détecteur estime le tempo et la hauteur sur des signaux connus', async()=>{
+  const {analyzeAudio}=await import('../public/audio-analysis.js');
+  const rate=11025;
+  const notes=Float32Array.from({length:rate*2},(_,i)=>.6*Math.sin(2*Math.PI*440*i/rate));
+  const {notes:estimated,heat}=analyzeAudio(notes,rate,true);
+  assert.equal(estimated[Math.floor(estimated.length/2)],69);
+  assert.ok(heat.some(value=>value>200));
+  const beat=Float32Array.from({length:rate*10},(_,i)=>{
+    const phase=(i/rate)%.5;
+    return phase<.022?Math.sin(2*Math.PI*175*phase)*Math.exp(-phase*190):0;
+  });
+  const {tempo}=analyzeAudio(beat,rate,false);
+  assert.ok(Math.abs(tempo.bpm-120)<1);
 });

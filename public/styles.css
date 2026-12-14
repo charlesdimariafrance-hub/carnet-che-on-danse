@@ -668,3 +668,44 @@ dialog .slide-with-media { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2f
 .tour-panel-controls button { color: white; background: transparent; border-color: var(--sky); }
 .tour-panel-controls button[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
 #tour-clock { font-variant-numeric: tabular-nums; font-weight: 700; margin-inline-end: .3rem; }
+
+/* Compact practice player. Use the notebook's controls, typography and palette. */
+.player-body{display:grid;grid-template-columns:minmax(0,1fr) 2rem;gap:.45rem;align-items:start}
+.player-tracks{min-width:0}
+.track-rail{position:sticky;top:.65rem;display:flex;flex-direction:column;gap:.18rem;max-height:calc(100vh - 2rem);max-height:calc(100dvh - 2rem);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:.15rem .1rem .25rem}
+.track-rail button{flex:none;width:100%;min-height:1.55rem;padding:0;font-size:.72rem;font-variant-numeric:tabular-nums}
+.track-rail button[aria-current=true]{background:var(--sky-soft);border-color:var(--sky);font-weight:700}
+.player-tracks .track{scroll-margin-top:.65rem}
+.track .practice-plot{height:54px}
+.track .practice-transport{gap:.3rem;align-items:center}
+.practice-transport button,.practice-transport .practice-view{min-height:1.95rem;font-size:.78rem;padding:.22rem .45rem}
+.practice-transport .track-time{min-width:0;font-size:.78rem;white-space:nowrap}
+.practice-transport .practice-view{width:auto;max-width:100%;color:var(--ink)}
+.practice-transport .active-play{background:#37624b;border-color:#37624b;color:white}
+.practice-transport [aria-pressed=true]{border-color:var(--wine);background:var(--sky-soft)}
+.practice-marks{display:grid;grid-template-columns:repeat(8,minmax(0,2.15rem));gap:.22rem;margin-top:.4rem}
+.practice-marks .practice-mark{display:grid;place-items:center;align-content:center;gap:0;line-height:1.03;min-height:1.9rem;aspect-ratio:1.12;padding:.12rem;min-width:0;background:var(--card);border-color:var(--mark-color);color:var(--ink);font-size:.8rem;font-variant-numeric:tabular-nums}
+.practice-mark small{font-size:.55rem;color:var(--muted)}
+.practice-mark[data-set=false] small{opacity:.65}
+.practice-modes{display:flex;gap:.45rem;align-items:flex-start;margin-top:.2rem;flex-wrap:wrap}
+.practice-modes details{margin:0}
+.practice-mode summary{font-size:.71rem;padding:.12rem .24rem;border:1px solid var(--line);border-radius:4px}
+.practice-mode[data-selected=true] summary{border-color:var(--wine);background:var(--sky-soft)}
+.practice-mode .check{font-size:.75rem;margin-top:.15rem}
+.practice-sliders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem;margin-top:.24rem;max-width:22rem}
+.practice-slider{gap:0;font-size:.72rem}
+.practice-slider span{display:flex;align-items:center;justify-content:space-between;gap:.25rem}
+.practice-slider output{font-variant-numeric:tabular-nums;font-weight:400;white-space:nowrap}
+.practice-slider input{width:100%;margin:0;height:1.1rem}
+.teacher-loop,.teacher-tempo{margin:.25rem 0}
+.teacher-loop summary,.teacher-tempo summary{font-size:.79rem}
+@media(max-width:540px){
+  .player-body{grid-template-columns:minmax(0,1fr) 1.7rem;gap:.25rem}
+  .track-rail button{min-height:1.65rem}
+  .player-tracks .track{padding:.53rem}
+  .track .practice-plot{height:43px}
+  .practice-marks{gap:.15rem}
+  .practice-marks .practice-mark{aspect-ratio:auto}
+}
+
+.practice-note{font-weight:650;color:var(--wine-dark);font-size:.76rem;min-width:2rem}

@@ -67,6 +67,7 @@ test('code serveur, partage limité, 15 morceaux, médias dédupliqués, comment
       transition:{overlap:4,inVolume:.64,outVolume:.57,effect:'echo'},
       origin:'Berry',resources:[{kind:'link',url:'https://example.com/livre',title:'Livre'}]});
   }
+  tracks[0].practice={loop:[2.25,8.5],bpm:111.5,phase:.85};
   const mediaPath='/api/media/'+tracks[0].asset;
   const duplicate=await (await upload(1)).json();
   assert.equal(duplicate.id,tracks[0].asset);
@@ -88,7 +89,9 @@ test('code serveur, partage limité, 15 morceaux, médias dédupliqués, comment
   assert.equal((await request('/api/courses/cours-1/comments',json('POST',{name:'Ariane',message:'Repère 2 compris.'},s))).status,201);
   const reply=await request('/api/state',{headers:{...auth(s).headers,Origin:options.siteOrigin}});
   assert.equal(reply.headers.get('access-control-allow-origin'),options.siteOrigin);
-  assert.equal((await reply.json()).courses[0].players.students.length,15);
+  const {courses}=await reply.json();
+  assert.equal(courses[0].players.students.length,15);
+  assert.deepEqual(courses[0].players.students[0].practice,tracks[0].practice);
   assert.equal((await request('/api/state',{headers:{...auth(s).headers,Origin:'https://autre.example'}})).headers.get('access-control-allow-origin'),null);
   const saved=JSON.parse(await readFile(join(dir,'index.json'),'utf8'));
   assert.equal(saved.courses[0].players.students[2].used,false);
