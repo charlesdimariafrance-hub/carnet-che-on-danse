@@ -146,6 +146,7 @@ const messages = {
   "Cours individuels": ["Clases específicas", "Specific classes"],
   "Nom de l’élève ou du groupe": ["Nombre del estudiante o del grupo", "Student or group name"],
   "Tous les cours": ["Todas las clases", "All classes"],
+  "Créer un nouveau code": ["Crear un código nuevo", "Create a new access code"],
   "Générer un code": ["Generar un código", "Generate an access code"],
   "Désactivé": ["Desactivado", "Deactivated"],
   "Désactiver": ["Desactivar", "Deactivate"],
