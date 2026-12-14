@@ -1,4 +1,11 @@
 const messages = {
+  "Annuler": ["Cancelar", "Cancel"],
+  "Télécharger les musiques (ZIP)": ["Descargar las músicas (ZIP)", "Download music (ZIP)"],
+  "Musiques du cours": ["Músicas de la clase", "Class music"],
+  "Préparation du ZIP…": ["Preparando el ZIP…", "Preparing the ZIP…"],
+  "ZIP prêt.": ["ZIP listo.", "ZIP ready."],
+  "Ce cours dépasse la taille maximale d’un ZIP.": ["Esta clase supera el tamaño máximo de un ZIP.", "This class exceeds the ZIP size limit."],
+  "Le ZIP n’a pas pu être créé. Réessaie.": ["No se pudo crear el ZIP. Volvé a intentar.", "Could not create the ZIP. Try again."],
   "Accès aux pistes": ["Ir a una pista", "Jump to a track"],
   "Enregistre le cours pour partager la marque.": ["Guardá la clase para compartir la marca.", "Save the class to share the marker."],
   "Arrêter au repère suivant": ["Finalizar en la marca siguiente", "Stop at the next marker"],

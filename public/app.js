@@ -1,5 +1,6 @@
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=loop-labels';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=course-zip1';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
+import {audioDownloadList,buildAudioZip,downloadStem} from './audio-zip.js?v=course-zip1';
 import {markColors, practiceRange, trackBarSlots} from './practice.js?v=compact1';
 import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=transport';
 
@@ -22,7 +23,7 @@ const kinds={get video(){return t('Vidéo');},get image(){return t('Image ou cos
 const toolsText={get scratch(){return 'Scratch';},get echo(){return t('Écho court');},get filter(){return t('Filtre passe-bas');}};
 const notifyNode=$('#notice');
 let state={assets:{},courses:[],comments:{}}, selected='', draft=null, noticeTimer=0, busy=false;
-let cleanupMap=null, stopCourseBackdrop=null;
+let cleanupMap=null, stopCourseBackdrop=null, courseZipRequest=null;
 let courseTracks=new Map(), lastPlayback;
 let stopSlideshow=null;
 let openedSlide=null, modalURLs=new Set(), pageURLs=new Set(), paintFrame=0;
@@ -675,6 +676,8 @@ function manageAccess() {
 }
 
 function render() {
+  courseZipRequest?.abort();
+  courseZipRequest=null;
   stopCourseBackdrop?.();
   stopCourseBackdrop=null;
   courseTracks=new Map();
@@ -748,7 +751,48 @@ function renderCourse(c) {
   return [header,renderPlayer('students',c.players.students),renderResources(c.resources),
     c.note?make('section',{class:'paper section-gap',...(tour?{id:'tour-course-notes'}:{})},title(t('Notes du cours')),make('p',{class:'session-note',text:c.note})):null,
     tour?make('div',{id:'tour-show'},renderPlayer('show',c.players.show)):renderComments(c),
-    tour?null:renderPlayer('show',c.players.show)];
+    tour?null:renderPlayer('show',c.players.show),tour?null:renderMusicDownload(c)];
+}
+function renderMusicDownload(c) {
+  const tracks=audioDownloadList([...c.players.students,...c.players.show],state.assets,t('Morceau'));
+  if(!tracks.length)return null;
+  const caption=t('Télécharger les musiques (ZIP)');
+  const progress=make('span',{class:'quiet',role:'status'});
+  const cancel=button(t('Annuler'),()=>courseZipRequest?.abort(),{hidden:true});
+  const ready=make('a',{class:'button primary',text:caption,hidden:true});
+  const prepare=button(caption,async()=>{
+    if(courseZipRequest)return;
+    const controller=new AbortController(), client=api;
+    courseZipRequest=controller;
+    prepare.disabled=true;
+    cancel.hidden=false;
+    try{
+      const archive=await buildAudioZip(tracks,(id,signal)=>client.asset(id,signal),{
+        signal:controller.signal,
+        onFile:(current,total)=>{progress.textContent=t('Préparation du ZIP…')+' '+current+'/'+total;}
+      });
+      if(courseZipRequest!==controller)return;
+      ready.href=objectURL(archive,pageURLs);
+      ready.download=downloadStem(c.title,t('Musiques du cours'))+'.zip';
+      prepare.hidden=true;
+      ready.hidden=false;
+      ready.click();
+      progress.textContent=t('ZIP prêt.');
+      ready.focus({preventScroll:true});
+    }catch(error){
+      if(controller.signal.aborted){
+        progress.textContent='';
+      }else{
+        progress.textContent=error instanceof RangeError?t('Ce cours dépasse la taille maximale d’un ZIP.'):t('Le ZIP n’a pas pu être créé. Réessaie.');
+        if(error?.status===401)handle(error);
+      }
+    }finally{
+      if(courseZipRequest===controller)courseZipRequest=null;
+      cancel.hidden=true;
+      prepare.disabled=false;
+    }
+  },{class:'primary'});
+  return make('footer',{class:'paper section-gap course-download'},wrap(prepare,ready,cancel,progress));
 }
 function renderResources(resources) {
   if(!resources?.length)return null;
@@ -1553,7 +1597,7 @@ function renderEditCourse(c) {
     details(t('Ressources du cours'),resourceEditor(c.resources)),
     details(t('Diaporama des cours en ligne'),slideEditor(c.slides),
       button(t('Prévisualiser le diaporama'),()=>lessonSlides(c)))),
-    renderPlayer('students',c.players.students,true),renderPlayer('show',c.players.show,true),
+    renderPlayer('students',c.players.students,true),renderPlayer('show',c.players.show,true),renderMusicDownload(c),
     make('div',{class:'tools sticky-edit'},
       button(t('Enregistrer le cours'),saveCourse,{class:'primary',id:'save-course'}),
       button(t('Quitter le brouillon'),()=>{if(acceptableChange()){desk.stop();draft=null;render();}}))];
