@@ -1568,7 +1568,7 @@ function renderTrack(key,list,item,index,editing) {
   if(options.view!=='wave')void analysisFor(item,true).then(history=>{u.history=history;updateNote(u,u.position??0);paint(u);},()=>{});
   const sliders=make('div',{class:'practice-sliders'},
     practiceSlider(u,'rate',t('Vitesse'),.5,1,.05,value=>Math.round(value*100)+' %'),
-    practiceSlider(u,'db',t('Volume'),-36,0,1,value=>value+' dB'));
+    practiceSlider(u,'db',t('Volume'),-36,6,1,value=>(value>0?'+':'')+value+' dB'));
   const loops=teacher?make('details',{class:'teacher-loop'},make('summary',{text:t('Boucle entre deux points')}),
     loopEditor(u,markers)):null;
   const tempoEditor=teacher?make('details',{class:'teacher-tempo'},make('summary',{text:t('Corriger le BPM')}),editTempo(u)):null;
