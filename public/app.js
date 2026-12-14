@@ -712,14 +712,6 @@ function manageAccess(restore={}) {
   };
   const output=make('div',{role:'status'});
   const records=make('div',{},quiet(t('Chargement des codes…')));
-  let messageLanguage=currentLanguage();
-  const languageOptions=[['fr','Français'],['es','Español'],['en','English']];
-  const languageButtons=languageOptions.map(([language,name])=>button(name,()=>{
-    messageLanguage=language;
-    languageButtons.forEach((control,index)=>control.setAttribute('aria-pressed',String(languageOptions[index][0]===language)));
-  },{lang:language,'aria-pressed':String(messageLanguage===language)}));
-  const messageLanguages=make('div',{class:'tools access-message-languages',role:'group','aria-label':t('Langue du message WhatsApp')},
-    make('span',{text:t('Langue du message WhatsApp')}),languageButtons);
   const name=make('input',{type:'text',required:true,maxLength:120});
   let groups=[],courseIds=[];
   const all=make('input',{type:'checkbox'});
@@ -748,144 +740,19 @@ function manageAccess(restore={}) {
       const rows=await api.accessCodes();
       if(!records.isConnected)return;
       if(!rows.length){records.replaceChildren(quiet(t('Aucun code créé.')));return;}
-      let reopen;
       const numbered=row=>row.renaissance&&/^[0-9]{2}$/.test(row.label);
       const hasEnd=row=>row.classAccess
         ?row.classAccess.some(entry=>entry.expiresAt!=null)
         :row.expiresAt!=null;
       const datedNumbers=new Set(rows.filter(row=>numbered(row)&&!row.revoked&&hasEnd(row)).map(row=>row.label));
       const roster=rows.filter(row=>!(numbered(row)&&datedNumbers.has(row.label)&&!hasEnd(row)));
-      const headers=['Nom de l’élève ou du groupe','Code','Début de l’accès','Fin de l’accès','Temps restant','Modifier'];
+      const headers=['Nom de l’élève ou du groupe','Code','Classe de Renaissance','Début de l’accès','Fin de l’accès','Temps restant','Payé','WhatsApp','Actions'];
       const table=make('table',{class:'access-table'},make('thead',{},make('tr',{},
-        headers.map(header=>make('th',{scope:'col',text:t(header)})))),make('tbody',{},roster.map((row,index)=>{
-          const scope=row.all?t('Tous les cours'):[
-            ...row.groups.map(id=>accessGroups[id]?t(accessGroups[id]):id),
-            ...row.courseIds.map(id=>courses.find(c=>c.id===id)?.title).filter(Boolean)
-          ].join(' · ');
-          const classList=row.classAccess;
-          const single=classList?.length===1?classList[0]:null;
-          const startDate=classList ? single?.startDate : row.subscriptionStart??(row.renaissance?accessDate(row.validFrom??row.startsAt):'');
-          const endDate=classList ? single?.endDate : row.subscriptionEnd??accessDate(row.expiresAt,true);
-          const remaining=row.revoked?accessStatus(row):classList?
-            single?accessStatus(single):classList.length?classList.length+' '+t('classes attribuées'):t('Aucune classe attribuée'):
-            accessStatus(row);
-          const editorId='access-record-editor-'+index;
-          const openRow=(focusField='',trigger=null)=>{
-            const classId=focusField==='start'||focusField==='end'
-              ? single?.courseId??''
-              : view.rowId===row.id?view.classId:'';
-            selectRow(row.id,classId);
-            table.querySelector('.access-editor-row')?.remove();
-            table.querySelectorAll('[aria-expanded=true]').forEach(control=>control.setAttribute('aria-expanded','false'));
-            recordRow.querySelectorAll('[aria-controls]').forEach(control=>control.setAttribute('aria-expanded','true'));
-            const close=()=>{
-              selectRow();
-              table.querySelector('.access-editor-row')?.remove();
-              recordRow.querySelectorAll('[aria-controls]').forEach(control=>control.setAttribute('aria-expanded','false'));
-              (trigger??detailsControl).focus();
-            };
-            const editor=editAccessRecord(row,renderRecords,scope,courses,classId,selectRow,close,focusField,single?.courseId);
-            recordRow.after(make('tr',{class:'access-editor-row',id:editorId},
-              make('td',{colSpan:headers.length},editor.detailsBox)));
-            editor.focusControl?.focus();
-          };
-          if(view.rowId===row.id)reopen=openRow;
-          let rowName=row.studentName||row.label;
-          const scopeLine=quiet(rowName!==row.label?[row.label,scope].filter(Boolean).join(' · '):scope);
-          const editControl=(caption,field,label=caption)=>{
-            const control=button(caption,()=>openRow(field,control),{'aria-controls':editorId,
-              'aria-expanded':'false','aria-label':label});
-            return control;
-          };
-          const detailsCaption=t(row.renaissance&&!row.revoked?'Accès par classe':'Modifier');
-          const detailsControl=editControl(detailsCaption,row.renaissance&&!row.revoked?'start':'',detailsCaption+' · '+rowName);
-          const nameText=make('span',{text:rowName});
-          const nameError=make('p',{class:'quiet',role:'status'});
-          const nameField=make('input',{type:'text',size:16,maxLength:120,hidden:true,
-            'aria-label':t('Nom de l’élève ou du groupe')+' · '+row.label});
-          const toggleNameEditor=editing=>{
-            nameField.hidden=!editing;
-            nameText.hidden=editing;
-            editName.textContent=t(editing?'Enregistrer':'Modifier');
-            nameError.textContent='';
-            if(editing){nameField.value=rowName;nameField.focus();nameField.select();}
-          };
-          const saveName=async()=>{
-            const value=nameField.value.trim();
-            if(!value){nameField.focus();return;}
-            if(value===rowName){toggleNameEditor(false);editName.focus();return;}
-            nameField.disabled=editName.disabled=copy.disabled=true;
-            try{
-              await api.updateAccessCode(row.id,{studentName:value});
-              row.studentName=rowName=value;
-              nameText.textContent=value;
-              scopeLine.textContent=value!==row.label?[row.label,scope].filter(Boolean).join(' · '):scope;
-              copy.setAttribute('aria-label',t('Copier le message WhatsApp')+' · '+value);
-              toggleNameEditor(false);
-              notify(t('Accès mis à jour.'));
-            }catch(error){
-              nameError.textContent=error.message;
-              if(error.status===401)handle(error);
-            }finally{
-              nameField.disabled=editName.disabled=false;
-              copy.disabled=!row.code||row.revoked;
-              (nameField.hidden?editName:nameField).focus();
-            }
-          };
-          const editName=button(t('Modifier'),()=>nameField.hidden?toggleNameEditor(true):void saveName());
-          nameField.onkeydown=event=>{
-            if(event.key==='Enter'){event.preventDefault();void saveName();}
-            if(event.key==='Escape'){event.preventDefault();event.stopPropagation();toggleNameEditor(false);editName.focus();}
-          };
-          const codeCell=row.code?make('code',{text:row.code}):row.renaissance?
-            editControl('–','code',t('Associer le code existant')+' · '+rowName):'–';
-          const dateCell=(date,field,label)=>row.revoked||(field==='end'&&!row.renaissance)
-            ? date?formatDate(date):'–'
-            : editControl(date?formatDate(date):'–',field,t(label)+' · '+rowName);
-          const copy=button(t('Copier'),async()=>{
-            const translate=key=>t(key,messageLanguage);
-            const displayDate=date=>date?formatDate(date,interfaceLocale(messageLanguage)):'–';
-            const lines=[translate('Bonjour')+' '+rowName+' !','',translate('Voici ton accès au Carnet de cours de Che, on danse !'),translate('Ton code')+' : '+row.code];
-            const addDates=(from,to)=>lines.push(
-              translate('Début de l’accès')+' : '+displayDate(from),
-              translate('Fin de l’accès')+' : '+(to?displayDate(to):translate('Sans échéance')));
-            if(classList?.length>1){
-              for(const entry of classList){
-                const course=courses.find(c=>c.id===entry.courseId);
-                lines.push('',course?.title??entry.courseId);
-                addDates(entry.startDate,entry.endDate);
-              }
-            }else if(classList&&!single){
-              lines.push(translate('Aucune classe attribuée'));
-            }else{
-              addDates(startDate||accessDate(row.validFrom??row.startsAt),endDate);
-            }
-            lines.push('',translate('Ouvre ce lien et saisis ton code dans l’espace élèves.'),
-              'https://charlesdimariafrance-hub.github.io/carnet-che-on-danse/#acces');
-            const message=lines.join('\n');
-            try{
-              await navigator.clipboard.writeText(message);
-              notify(t('Message copié.'));
-            }catch{
-              const cell=copy.parentElement;
-              cell.querySelector('textarea')?.remove();
-              const field=make('textarea',{value:message,readOnly:true,rows:6,'aria-label':t('Message à copier')});
-              cell.append(field);
-              field.select();
-            }
-          },{disabled:!row.code||row.revoked,'aria-label':t('Copier le message WhatsApp')+' · '+rowName});
-          const recordRow=make('tr',{},
-            make('th',{scope:'row'},nameText,row.renaissance?nameField:null,scopeLine,nameError),
-            make('td',{},codeCell),
-            make('td',{},dateCell(startDate,'start','Début de l’accès')),
-            make('td',{},dateCell(endDate,'end','Fin de l’accès')),
-            make('td',{text:remaining}),make('td',{},row.renaissance?editName:null,' ',copy,' ',detailsControl));
-          return recordRow;
-        })));
+        headers.map(header=>make('th',{scope:'col',text:t(header)})))),make('tbody',{},roster.map(row=>
+          accessTableRow(row,courses,renderRecords))));
       records.replaceChildren(make('div',{class:'access-table-scroll',tabIndex:0,
         'aria-label':t('Codes créés')},table));
-      if(reopen)reopen();
-      else if(view.rowId)selectRow();
+      if(view.rowId)selectRow();
     }catch(error){records.replaceChildren(quiet(error.message));if(error.status===401)handle(error);}
   };
   form.onsubmit=async event=>{
@@ -907,99 +774,225 @@ function manageAccess(restore={}) {
     }catch(error){output.replaceChildren(quiet(error.message));if(error.status===401)handle(error);}
     finally{submit.disabled=false;}
   };
-  openModal(t('Gérer les codes d’accès'),make('div',{},title(t('Codes créés'),'h3'),messageLanguages,records,
+  openModal(t('Gérer les codes d’accès'),make('div',{class:'access-roster'},title(t('Codes créés'),'h3'),records,
     details(t('Créer un nouveau code'),form)));
   writeAccessView(view);
   void renderRecords();
 }
 
-function editAccessRecord(row,refreshRows,scope,courses,classId,selectRow,onClose,focusField,onlyClassId) {
-  const detailsBox=make('div',{class:'edit-access-record'});
-  const originalStart=row.subscriptionStart??'';
-  const start=make('input',{type:'date',value:originalStart});
-  const codeInput=row.renaissance&&!row.code?make('input',{type:'text',maxLength:128,autocomplete:'off'}):null;
-  const errorText=make('p',{class:'quiet',role:'status'});
-  const close=button(t('Annuler'),onClose);
-  const classEditor=row.renaissance&&!row.revoked
-    ?classAccessEditor(row,courses,classId||onlyClassId,courseId=>selectRow(row.id,courseId))
-    :null;
-  const form=make('form',{onsubmit:async event=>{
-    event.preventDefault();
+function accessTableRow(row,courses,refresh) {
+  const rowName=row.studentName||row.label;
+  const scope=row.all?t('Tous les cours'):[
+    ...row.groups.map(id=>accessGroups[id]?t(accessGroups[id]):id),
+    ...row.courseIds.map(id=>courses.find(course=>course.id===id)?.title).filter(Boolean)
+  ].join(' · ');
+  const classList=row.classAccess;
+  const single=classList?.length===1?classList[0]:null;
+  const startDate=classList?single?.startDate:row.subscriptionStart??(row.renaissance?accessDate(row.validFrom??row.startsAt):'');
+  const endDate=classList?single?.endDate:row.subscriptionEnd??accessDate(row.expiresAt,true);
+  const remaining=row.revoked?accessStatus(row):classList?
+    single?accessStatus(single):classList.length?classList.length+' '+t('classes attribuées'):t('Aucune classe attribuée'):
+    accessStatus(row);
+  const choices=courses.filter(course=>course.groups?.includes('renaissance'));
+  const courseTitle=courses.find(course=>course.id===(single?.courseId??row.courseIds[0]))?.title;
+  const courseCaption=classList?.length>1?classList.length+' '+t('classes attribuées'):courseTitle||'–';
+  const canEditDates=!row.revoked;
+  const aria=caption=>t(caption)+' · '+rowName;
+  const errorText=make('p',{class:'quiet access-row-error',role:'status',hidden:true});
+  const showError=error=>{
+    errorText.textContent=error?.message??'';
+    errorText.hidden=!error;
+    if(error?.status===401)handle(error);
+  };
+  const name=make('input',{type:'text',value:rowName,maxLength:120,hidden:true,
+    'aria-label':aria('Nom de l’élève ou du groupe')});
+  const code=make('input',{type:'text',value:row.code??'',maxLength:128,autocomplete:'off',hidden:true,
+    'aria-label':aria('Code')});
+  const start=make('input',{type:'date',hidden:true,'aria-label':aria('Début de l’accès')});
+  const end=make('input',{type:'date',hidden:true,'aria-label':aria('Fin de l’accès')});
+  const coursePicker=make('select',{hidden:true,'aria-label':aria('Classe de Renaissance')},
+    make('option',{value:'',text:t('Choisir un cours')}),
+    [...coursesByMonth(choices)].map(([month,items])=>make('optgroup',{label:month},
+      items.map(course=>make('option',{value:course.id,text:formatDate(course.date)+' · '+course.title})))));
+  let initialStart='',initialEnd='',existing,editing='';
+  const setDates=()=>{
+    const course=choices.find(item=>item.id===coursePicker.value);
+    existing=classList?.find(entry=>entry.courseId===course?.id);
+    const legacy=course&&!classList&&(!row.courseIds.length||row.courseIds.includes(course.id));
+    initialStart=start.value=existing?.startDate??((legacy&&startDate)||course?.date||'');
+    initialEnd=end.value=existing?.endDate??((legacy&&endDate)||'');
+    start.disabled=end.disabled=!course;
+    save.disabled=!course;
+  };
+  coursePicker.onchange=setDates;
+  const reset=()=>{
+    name.hidden=code.hidden=coursePicker.hidden=start.hidden=end.hidden=true;
+    nameButton.hidden=codeButton.hidden=courseButton.hidden=startButton.hidden=endButton.hidden=false;
+    save.hidden=cancel.hidden=true;
+    save.disabled=false;
+    editing='';
+    showError();
+  };
+  const edit=(field,trigger)=>{
+    if(recordRow.dataset.saving)return;
+    reset();
+    editing=field;
+    activeTrigger=trigger;
+    save.hidden=cancel.hidden=false;
+    let focus;
+    if(field==='name'){
+      name.value=rowName;
+      nameButton.hidden=true;
+      name.hidden=false;
+      focus=name;
+    }else if(field==='code'){
+      code.value=row.code??'';
+      codeButton.hidden=true;
+      code.hidden=false;
+      focus=code;
+    }else if(row.renaissance){
+      coursePicker.value=single?.courseId??choices.find(item=>row.courseIds.includes(item.id))?.id??(choices.length===1?choices[0].id:'');
+      coursePicker.hidden=start.hidden=end.hidden=false;
+      courseButton.hidden=startButton.hidden=endButton.hidden=true;
+      setDates();
+      focus=coursePicker.value&&field!=='course'?(field==='end'?end:start):coursePicker;
+    }else{
+      initialStart=start.value=startDate??'';
+      start.hidden=false;
+      startButton.hidden=true;
+      focus=start;
+    }
+    focus.focus();
+    if(focus===name||focus===code)focus.select();
+  };
+  let activeTrigger=null;
+  const abort=()=>{
+    if(recordRow.dataset.saving)return;
+    reset();
+    activeTrigger?.focus();
+  };
+  const submit=async()=>{
     const fields={};
-    if(!row.renaissance&&start.value!==originalStart)fields.subscriptionStart=start.value;
-    if(codeInput?.value.trim())fields.code=codeInput.value.trim();
-    const classChange=classEditor?.changedAccess();
-    if(classChange)fields.classAccess=classChange;
-    if(!Object.keys(fields).length)return;
-    save.disabled=true;
+    if(editing==='name'){
+      const value=name.value.trim();
+      if(!value){name.focus();return;}
+      if(value!==rowName)fields.studentName=value;
+    }else if(editing==='code'){
+      const value=code.value.trim().toUpperCase();
+      if(!value){code.focus();return;}
+      if(value!==row.code)fields.code=value;
+    }else if(row.renaissance&&coursePicker.value&&(!existing||start.value!==initialStart||end.value!==initialEnd)){
+      fields.classAccess={courseId:coursePicker.value,startDate:start.value,endDate:end.value};
+    }else if(!row.renaissance&&editing==='start'&&start.value!==initialStart){
+      fields.subscriptionStart=start.value;
+    }
+    if(!Object.keys(fields).length){abort();return;}
+    await update(fields);
+  };
+  const controls=make('div',{class:'access-row-actions'});
+  const save=button(t('Enregistrer'),()=>void submit(),{hidden:true,class:'primary'});
+  const cancel=button(t('Annuler'),abort,{hidden:true});
+  const revoke=row.revoked?null:button(t('Désactiver'),()=>void update(null));
+  const update=async fields=>{
+    if(recordRow.dataset.saving)return;
+    recordRow.dataset.saving='true';
+    showError();
+    const enabled=[...recordRow.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled)')];
+    enabled.forEach(control=>{control.disabled=true;});
     try{
-      await api.updateAccessCode(row.id,fields);
-      await refreshRows();
+      if(fields)await api.updateAccessCode(row.id,fields);
+      else await api.revokeAccessCode(row.id);
+      await refresh();
       notify(t('Accès mis à jour.'));
+    }catch(error){showError(error);}
+    finally{
+      enabled.forEach(control=>{control.disabled=false;});
+      delete recordRow.dataset.saving;
+    }
+  };
+  const control=(caption,field,label,editable=true)=>editable
+    ?button(caption,()=>edit(field,controlNodes[field]),{'aria-label':aria(label)})
+    :make('span',{text:caption});
+  const controlNodes={};
+  const nameButton=controlNodes.name=control(rowName,'name','Nom de l’élève ou du groupe',row.renaissance);
+  const codeButton=controlNodes.code=control(row.code??'–','code','Code',row.renaissance&&!row.revoked);
+  const courseButton=controlNodes.course=control(courseCaption,'course','Accès par classe',row.renaissance&&canEditDates);
+  const startButton=controlNodes.start=control(startDate?formatDate(startDate):'–','start','Début de l’accès',canEditDates);
+  const endButton=controlNodes.end=control(endDate?formatDate(endDate):'–','end','Fin de l’accès',row.renaissance&&canEditDates);
+  const paid=make('input',{type:'checkbox',checked:row.paid===true,'aria-label':aria('Payé')});
+  paid.onchange=async()=>{
+    if(recordRow.dataset.saving){paid.checked=row.paid===true;return;}
+    const checked=paid.checked;
+    paid.disabled=true;
+    recordRow.dataset.saving='true';
+    showError();
+    try{
+      const saved=await api.updateAccessCode(row.id,{paid:checked});
+      if(saved.paid!==checked)throw new Error(t('Paiement non enregistré.'));
+      row.paid=checked;
     }catch(error){
-      errorText.textContent=error.message;
-      if(error.status===401)handle(error);
-    }finally{save.disabled=false;}
-  }});
-  const save=make('button',{type:'submit',class:'primary',text:t('Appliquer')});
-  const revoke=row.revoked?null:button(t('Désactiver'),async()=>{
-    revoke.disabled=true;
-    try{await api.revokeAccessCode(row.id);await refreshRows();}
-    catch(error){errorText.textContent=error.message;if(error.status===401)handle(error);revoke.disabled=false;}
-  });
-  form.append(make('div',{class:'field-grid'},
-    row.renaissance?null:label(t('Début de l’accès'),start),
-    codeInput?label(t('Associer le code existant'),codeInput):null),
-    classEditor?.section,wrap(save,close,revoke),errorText);
-  const nameAndRef=row.studentName&&row.studentName!==row.label?
-    row.studentName+' · '+row.label:row.label;
-  detailsBox.append(title(nameAndRef,'h3'),quiet(scope),form);
-  let focusControl=row.renaissance?codeInput??detailsBox.querySelector('.class-access-form select')??close:start;
-  if(focusField==='code'&&codeInput)focusControl=codeInput;
-  if(row.renaissance&&(focusField==='start'||focusField==='end')){
-    const classForm=detailsBox.querySelector('.class-access-form');
-    const dateInputs=classForm?.querySelectorAll('input[type=date]');
-    const dateInput=dateInputs?.[focusField==='start'?0:1];
-    const classPicker=classForm?.querySelector('select');
-    focusControl=(classPicker?.value?dateInput:classPicker)??focusControl;
-  }
-  return {detailsBox,focusControl};
+      paid.checked=row.paid===true;
+      showError(error);
+    }finally{
+      paid.disabled=false;
+      delete recordRow.dataset.saving;
+    }
+  };
+  const copyCell=make('td',{class:'access-copy-cell'});
+  const copyButtons=['fr','es','en'].map(language=>button(t('Copier')+' '+language.toUpperCase(),
+    ()=>copyAccessMessage(row,rowName,courses,startDate,endDate,language,copyCell),
+    {lang:language,disabled:!row.code||row.revoked,'aria-label':t('Copier le message WhatsApp',language)+' '+language.toUpperCase()+' · '+rowName}));
+  copyCell.append(make('div',{class:'access-copy-buttons'},copyButtons));
+  controls.append(save,cancel,...(revoke?[revoke]:[]));
+  const recordRow=make('tr',{onkeydown:event=>{
+    if(!editing||recordRow.dataset.saving)return;
+    if(event.key==='Escape'){event.preventDefault();event.stopPropagation();abort();}
+    if(event.key==='Enter'&&(event.target===name||event.target===code)){
+      event.preventDefault();
+      void submit();
+    }
+  }},
+    make('th',{scope:'row'},nameButton,name,quiet(rowName!==row.label?[row.label,scope].filter(Boolean).join(' · '):scope)),
+    make('td',{class:'access-code'},codeButton,code),
+    make('td',{class:'access-course'},courseButton,coursePicker),
+    make('td',{class:'access-date'},startButton,start),
+    make('td',{class:'access-date'},endButton,end),
+    make('td',{text:remaining}),make('td',{class:'access-paid'},paid),copyCell,
+    make('td',{},controls,errorText));
+  return recordRow;
 }
 
-function classAccessEditor(row,courses,classId,onSelect) {
-  const choices=courses.filter(c=>c.groups?.includes('renaissance'));
-  const months=coursesByMonth(choices);
-  const fields=make('div',{class:'class-access-form'});
-  const start=make('input',{type:'date'});
-  const end=make('input',{type:'date'});
-  let initialStart='',initialEnd='',existing;
-  const reset=()=>{
-    const course=choices.find(c=>c.id===select.value);
-    existing=row.classAccess?.find(entry=>entry.courseId===course?.id);
-    initialStart=start.value=existing?.startDate??course?.date??'';
-    initialEnd=end.value=existing?.endDate??'';
-    start.disabled=end.disabled=!course;
-  };
-  const change=()=>{reset();onSelect(select.value);};
-  const select=make('select',{onchange:change},make('option',{value:'',text:t('Choisir un cours')}),
-    [...months.entries()].map(([month,items])=>make('optgroup',{label:month},
-      items.map(course=>make('option',{value:course.id,text:formatDate(course.date)+' · '+course.title})))));
-  select.value=choices.find(c=>c.id===classId)?.id??'';
-  reset();
-  const currentClasses=make('ul',{class:'class-access-list'},(row.classAccess??[]).map(entry=>{
-    const course=choices.find(c=>c.id===entry.courseId);
-    if(!course)return null;
-    return make('li',{},button(course.title,()=>{select.value=course.id;change();select.focus();}),
-      make('span',{class:'quiet',text:[formatDate(entry.startDate),entry.endDate?formatDate(entry.endDate):t('Sans échéance'),accessStatus(entry)].join(' · ')}));
-  }));
-  fields.append(label(t('Classe de Renaissance'),select),
-    make('div',{class:'field-grid'},label(t('Début de l’accès'),start),label(t('Fin de l’accès (facultative)'),end)));
-  const section=make('div',{class:'class-access-editor'},title(t('Accès par classe'),'h3'),currentClasses,
-    !row.classAccess&&row.groups.includes('renaissance')?quiet(t('Le premier accès par classe remplace l’ancien accès au groupe Renaissance.')):null,
-    quiet(t('Par défaut, l’accès dure trois mois à partir du jour de la classe.')),fields);
-  const changedAccess=()=>select.value&&(!existing||start.value!==initialStart||end.value!==initialEnd)
-    ?{courseId:select.value,startDate:start.value,endDate:end.value}:null;
-  return {section,changedAccess};
+async function copyAccessMessage(row,name,courses,startDate,endDate,language,cell) {
+  const translate=key=>t(key,language);
+  const displayDate=date=>date?formatDate(date,interfaceLocale(language)):'–';
+  const lines=[translate('Bonjour')+' '+name+' !','',translate('Voici ton accès au Carnet de cours de Che, on danse !'),translate('Ton code')+' : '+row.code];
+  const addDates=(from,to)=>lines.push(
+    translate('Début de l’accès')+' : '+displayDate(from),
+    translate('Fin de l’accès')+' : '+(to?displayDate(to):translate('Sans échéance')));
+  if(row.classAccess?.length>1){
+    for(const entry of row.classAccess){
+      const course=courses.find(item=>item.id===entry.courseId);
+      lines.push('',course?.title??entry.courseId);
+      addDates(entry.startDate,entry.endDate);
+    }
+  }else if(row.classAccess&&!row.classAccess.length){
+    lines.push(translate('Aucune classe attribuée'));
+  }else{
+    addDates(startDate||accessDate(row.validFrom??row.startsAt),endDate);
+  }
+  lines.push(translate('Paiement')+' : '+translate(row.paid?'Payé':'Non confirmé'),
+    '',translate('Ouvre ce lien et saisis ton code dans l’espace élèves.'),
+    'https://charlesdimariafrance-hub.github.io/carnet-che-on-danse/#acces');
+  const message=lines.join('\n');
+  cell.querySelector('textarea')?.remove();
+  try{
+    await navigator.clipboard.writeText(message);
+    notify(t('Message copié.',language));
+  }catch{
+    const field=make('textarea',{value:message,readOnly:true,rows:6,'aria-label':translate('Message à copier')});
+    cell.append(field);
+    field.select();
+  }
 }
 
 function subscriptionNotice(classId) {
