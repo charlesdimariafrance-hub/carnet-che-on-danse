@@ -746,6 +746,12 @@ dialog .slide-with-media { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2f
 .practice-slider input{width:100%;margin:0;height:1.1rem}
 .teacher-loop,.teacher-tempo{margin:.25rem 0}
 .teacher-loop summary,.teacher-tempo summary{font-size:.79rem}
+.loop-points,.loop-point{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}
+.loop-points{gap:.4rem .85rem;margin:.4rem 0}
+.loop-point :is(button,input,select){width:auto;min-height:2rem;padding:.23rem .4rem;font-size:.8rem}
+.loop-point button{min-width:2rem;font-weight:700}
+.loop-point input{width:5.1rem;font-variant-numeric:tabular-nums}
+.loop-point select{max-width:10rem}
 @media(max-width:540px){
   .player-body{grid-template-columns:minmax(0,1fr) 1.7rem;gap:.25rem}
   .track-rail button{min-height:1.65rem}

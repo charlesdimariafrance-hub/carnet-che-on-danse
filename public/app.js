@@ -1,4 +1,4 @@
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=apply1';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=loop2';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
 import {coursePart,courseFields,practiceFields,resourceKindFields,courseWithEdit,visiblePracticeLoop} from './course-edits.js?v=apply1';
 import {coursesByMonth} from './course-menu.js?v=course-menu1';
@@ -1116,11 +1116,11 @@ function paint(u) {
   const ctx=u.canvas.getContext('2d');
   ctx.scale(density,density);
   const duration=trackDuration(u.entry)||1;
-  const savedLoop=visiblePracticeLoop(u.entry,isAdmin());
-  u.loopBand.hidden=!savedLoop;
-  if(savedLoop){
-    u.loopBand.style.left=100*savedLoop[0]/duration+'%';
-    u.loopBand.style.width=100*(savedLoop[1]-savedLoop[0])/duration+'%';
+  const loop=u.loopPreview===undefined?visiblePracticeLoop(u.entry,isAdmin()):u.loopPreview;
+  u.loopBand.hidden=!loop;
+  if(loop){
+    u.loopBand.style.left=100*loop[0]/duration+'%';
+    u.loopBand.style.width=100*(loop[1]-loop[0])/duration+'%';
   }
   const start=u.entry.start??0, end=u.entry.end??duration;
   if(start>0||end<duration){
@@ -1478,7 +1478,7 @@ function renderTrack(key,list,item,index,editing) {
     const values={ArrowLeft:-1,ArrowRight:1,ArrowDown:-1,ArrowUp:1,Home:-duration,End:duration};
     if(Object.hasOwn(values,event.key)){
       event.preventDefault();
-      setCursor(currentPosition(key,item)+values[event.key]);
+      setCursor((u.position??cursorOf(item))+values[event.key]);
     }
   });
   updateCursor(u,cursorOf(item));
@@ -1570,7 +1570,7 @@ function renderTrack(key,list,item,index,editing) {
     practiceSlider(u,'rate',t('Vitesse'),.5,1,.05,value=>Math.round(value*100)+' %'),
     practiceSlider(u,'db',t('Volume'),-36,6,1,value=>(value>0?'+':'')+value+' dB'));
   const loops=teacher?make('details',{class:'teacher-loop'},make('summary',{text:t('Boucle entre deux points')}),
-    loopEditor(u,markers)):null;
+    loopEditor(u)):null;
   const tempoEditor=teacher?make('details',{class:'teacher-tempo'},make('summary',{text:t('Corriger le BPM')}),editTempo(u)):null;
   const resourceButtons=make('div',{class:'tools track-resources',role:'group','aria-label':t('Ressources de ')+itemTitle(item)},
     button(t('Carte de France'),()=>place(item,u),{'aria-haspopup':'dialog'}),
@@ -1667,43 +1667,78 @@ function editTempo(u) {
   }));
 }
 
-function loopEditor(u,markers) {
-  const {entry}=u;
-  const bounds=entry.practice?.loop;
-  const select=()=>make('select',{},make('option',{value:'',text:t('Saisie manuelle')}),
-    markers.map((p,i)=>make('option',{value:String(i),text:(p.label||t('Repère ')+(i+1))+' · '+clock(p.at)})));
-  const a=make('input',{type:'text',inputMode:'decimal',value:clock(bounds?.[0]??markers[0]?.at??cursorOf(entry),true),'aria-label':t('Temps A')});
-  const b=make('input',{type:'text',inputMode:'decimal',value:clock(bounds?.[1]??markers[1]?.at??(entry.end??trackDuration(entry)),true),'aria-label':t('Temps B')});
-  const from=select(), to=select();
-  from.onchange=()=>{if(from.value!=='')a.value=clock(markers[Number(from.value)].at,true);};
-  to.onchange=()=>{if(to.value!=='')b.value=clock(markers[Number(to.value)].at,true);};
-  a.oninput=()=>from.value='';
-  b.oninput=()=>to.value='';
+function loopEditor(u) {
+  const {entry}=u, bounds=entry.practice?.loop;
+  const {slots,remaining}=trackBarSlots(practiceMarkers(u));
+  const markers=[
+    ...slots.flatMap((mark,slot)=>mark?[{mark,label:barName(slot)}]:[]),
+    ...remaining.map((mark,index)=>({mark,label:t('Repère ')+(index+1)})),
+  ];
+  const points=['A','B'].map((point,index)=>{
+    const caption=t('Temps '+point);
+    const field=make('input',{type:'text',inputMode:'decimal',placeholder:'—',
+      value:bounds?clock(bounds[index],true):'','aria-label':caption,oninput:preview});
+    const name=t(point+' au curseur');
+    const capture=button(point,()=>{
+      // The transport can still report its old time after seeking while paused.
+      field.value=clock(u.position??cursorOf(entry),true);
+      preview();
+    },{'aria-label':name,title:name});
+    const choices=markers.map(({mark,label},option)=>make('option',{
+      value:String(option),text:(mark.label||label)+' · '+clock(mark.at)}));
+    const pick=choices.length?make('select',{'aria-label':t('Repère pour '+point),onchange:event=>{
+      const select=event.target;
+      if(select.value==='')return;
+      field.value=clock(markers[Number(select.value)].mark.at,true);
+      select.value='';
+      preview();
+    }},make('option',{value:'',text:t('Repère')}),choices):null;
+    return {field,node:make('div',{class:'loop-point'},capture,field,pick)};
+  });
   const save=make('input',{type:'checkbox',checked:Boolean(bounds)&&entry.practice?.loopShared!==false});
+
+  function readRange() {
+    const [start,end]=points.map(({field})=>seconds(field.value));
+    const duration=trackDuration(entry);
+    if(start===null||end===null||start<0||end>duration+.01||
+      Math.min(end,duration)-start+.000001<.1)return null;
+    return [start,Math.min(end,duration)];
+  }
+
+  function preview() {
+    u.loopPreview=readRange();
+    paint(u);
+  }
+
+  function checkedRange() {
+    const range=readRange();
+    if(!range)notify(t('Vérifie les deux bornes de la boucle.'));
+    return range;
+  }
+
   const clear=applyButton(async()=>{
     if(await savePracticeSettings(u,{loop:null,loopShared:true})){
+      for(const {field} of points)field.value='';
+      u.loopPreview=undefined;
+      paint(u);
       clear.hidden=true;
       save.checked=false;
     }
   },t('Retirer la boucle'));
   clear.hidden=!bounds;
-  return make('div',{},make('div',{class:'field-grid'},label(t('De A'),from),label(t('À B'),to),
-    make('div',{},a,button(t('A au curseur'),()=>{a.value=clock(currentPosition(u.key,entry),true);from.value='';})),
-    make('div',{},b,button(t('B au curseur'),()=>{b.value=clock(currentPosition(u.key,entry),true);to.value='';}))),
+  return make('div',{},make('div',{class:'loop-points'},points.map(({node})=>node)),
     wrap(make('label',{class:'check'},save,t('Partager cette boucle avec les élèves')),
       button(t('Lancer la boucle'),()=>{
-        const start=seconds(a.value),end=seconds(b.value);
-        if(start===null||end===null||start<0||end-start+.000001<.1||end>trackDuration(entry)+.01)return notify(t('Vérifie les deux bornes de la boucle.'));
+        const range=checkedRange();
+        if(!range)return;
+        const [start,end]=range;
         void desk.playPractice(u.key,entry,{start,end,loop:true},{rate:u.options.rate,db:u.options.db,
           click:u.options.click?tempoOf(u):null});
       }),
       applyButton(async()=>{
-        const start=seconds(a.value),end=seconds(b.value),duration=trackDuration(entry);
-        if(start===null||end===null||start<0||end>duration+.01||Math.min(end,duration)-start+.000001<.1)
-          return notify(t('Vérifie les deux bornes de la boucle.'));
-        if(await savePracticeSettings(u,{loop:[start,Math.min(end,duration)],loopShared:save.checked}))clear.hidden=false;
+        const loop=checkedRange();
+        if(loop&&await savePracticeSettings(u,{loop,loopShared:save.checked}))clear.hidden=false;
       }),clear));
-
 }
 function textField(caption,value,update,options={}) {
   const input=make('input',{type:'text',value:value??'',oninput:e=>update(e.target.value),...options});
