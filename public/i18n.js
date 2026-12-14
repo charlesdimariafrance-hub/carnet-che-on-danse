@@ -11,6 +11,7 @@ const messages = {
   "Spectrogramme": ["Espectrograma", "Spectrogram"],
   "Notes estimées": ["Notas estimadas", "Estimated notes"],
   "Vitesse": ["Velocidad", "Speed"],
+  "Volume": ["Volumen", "Volume"],
   "Corriger le BPM": ["Corregir BPM", "Adjust BPM"],
   "Analyse audio indisponible.": ["El análisis de audio no está disponible.", "Audio analysis is unavailable."],
   "Écouter la pulsation": ["Escuchar la pulsación", "Hear the beat"],
