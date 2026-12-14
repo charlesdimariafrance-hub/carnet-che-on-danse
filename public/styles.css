@@ -165,16 +165,22 @@ button:hover, .button:hover { background: var(--sky-soft); }
   min-width: 4.15rem;
   min-height: 2.85rem;
   padding: .3rem .42rem;
-  border: 1px solid var(--ink);
+  border: 1px solid #757c86;
   background: var(--paper);
-  color: var(--ink);
+  color: #555d69;
   text-align: center;
   font-style: normal;
   line-height: 1;
   white-space: nowrap;
 }
-.partner-name { font-size: 1.2rem; font-weight: 750; }
-.partner-discipline { font-size: .73rem; font-weight: 650; }
+.partner-name {
+  display: flex;
+  justify-self: stretch;
+  justify-content: space-between;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.partner-discipline { font-size: .73rem; font-weight: 500; }
 
 /* Accueil public */
 .signed-out main.shell { max-width: none; padding-inline: 0; }
