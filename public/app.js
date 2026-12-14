@@ -1,4 +1,4 @@
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=subscription1';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=class-access1';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
 import {coursesByMonth} from './course-menu.js?v=course-menu1';
 import {audioDownloadList,buildAudioZip,downloadStem} from './audio-zip.js?v=course-zip1';
@@ -630,23 +630,24 @@ function manageAccess() {
   let groups=[],courseIds=[];
   const all=make('input',{type:'checkbox'});
   const start=make('input',{type:'date'});
-  const end=make('input',{type:'date'});
   const options=Object.entries(accessGroups).map(([id,name])=>[id,t(name)]);
   const courses=[...state.courses].sort((a,b)=>b.date.localeCompare(a.date));
-  const dates=make('div',{class:'field-grid'},label(t('Début de l’abonnement (facultatif)'),start),label(t('Fin de l’accès (facultative)'),end));
-  const showEnd=()=>{
+  const startField=label(t('Début de l’abonnement (facultatif)'),start);
+  const classHint=quiet(t('Le même code servira pour les classes attribuées à cet élève.'));
+  const showDates=()=>{
     const renaissance=!all.checked&&(groups.includes('renaissance')||
       courses.some(c=>courseIds.includes(c.id)&&c.groups?.includes('renaissance')));
-    dates.lastElementChild.hidden=!renaissance;
-    if(!renaissance)end.value='';
+    startField.hidden=renaissance;
+    classHint.hidden=!renaissance;
+    if(renaissance)start.value='';
   };
-  const allowed=make('div',{},accessChoices(options,[],value=>{groups=value;showEnd();},t('Groupes de cours')),
+  const allowed=make('div',{},accessChoices(options,[],value=>{groups=value;showDates();},t('Groupes de cours')),
     details(t('Cours individuels'),
-      accessChoices(courses.map(c=>[c.id,formatDate(c.date)+' · '+c.title]),[],value=>{courseIds=value;showEnd();},t('Cours individuels'))));
-  all.onchange=()=>{allowed.hidden=all.checked;showEnd();};
-  showEnd();
+      accessChoices(courses.map(c=>[c.id,formatDate(c.date)+' · '+c.title]),[],value=>{courseIds=value;showDates();},t('Cours individuels'))));
+  all.onchange=()=>{allowed.hidden=all.checked;showDates();};
+  showDates();
   const form=make('form',{},label(t('Nom de l’élève ou du groupe'),name),
-    make('label',{class:'check'},all,t('Tous les cours')),allowed,dates,
+    make('label',{class:'check'},all,t('Tous les cours')),allowed,startField,classHint,
     wrap(make('button',{type:'submit',class:'primary',text:t('Générer un code')})),output);
   const renderRecords=async()=>{
     try{
@@ -659,10 +660,14 @@ function manageAccess() {
             ...row.groups.map(id=>accessGroups[id]?t(accessGroups[id]):id),
             ...row.courseIds.map(id=>courses.find(c=>c.id===id)?.title).filter(Boolean)
           ].join(' · ');
-          const startDate=row.subscriptionStart??(row.renaissance?accessDate(row.validFrom??row.startsAt):'');
-          const endDate=row.subscriptionEnd??accessDate(row.expiresAt,true);
-          const remaining=make('td',{text:accessStatus(row)});
-          const edit=button(t('Modifier'),()=>editAccessRecord(row,renderRecords,scope));
+          const classList=row.classAccess;
+          const single=classList?.length===1?classList[0]:null;
+          const startDate=classList ? single?.startDate : row.subscriptionStart??(row.renaissance?accessDate(row.validFrom??row.startsAt):'');
+          const endDate=classList ? single?.endDate : row.subscriptionEnd??accessDate(row.expiresAt,true);
+          const remaining=row.revoked?accessStatus(row):classList?
+            single?accessStatus(single):classList.length?classList.length+' '+t('classes attribuées'):t('Aucune classe attribuée'):
+            accessStatus(row);
+          const edit=button(t('Modifier'),()=>editAccessRecord(row,renderRecords,scope,courses));
           const rowName=row.studentName||row.label;
           const scopeLine=rowName!==row.label?[row.label,scope].filter(Boolean).join(' · '):scope;
           return make('tr',{},
@@ -670,7 +675,7 @@ function manageAccess() {
             make('td',{},row.code?make('code',{text:row.code}):'–'),
             make('td',{text:startDate?formatDate(startDate):'–'}),
             make('td',{text:endDate?formatDate(endDate):'–'}),
-            remaining,make('td',{},edit));
+            make('td',{text:remaining}),make('td',{},edit));
         })));
       records.replaceChildren(make('div',{class:'access-table-scroll',tabIndex:0,
         'aria-label':t('Codes créés')},table));
@@ -681,7 +686,7 @@ function manageAccess() {
     const submit=form.querySelector('button[type=submit]');
     submit.disabled=true;
     try{
-      const result=await api.createAccessCode({label:name.value,all:all.checked,groups,courseIds,subscriptionStart:start.value,subscriptionEnd:end.value});
+      const result=await api.createAccessCode({label:name.value,all:all.checked,groups,courseIds,subscriptionStart:start.value});
       const code=make('input',{type:'text',readOnly:true,value:result.code});
       output.replaceChildren(label(t('Code à transmettre à l’élève'),code),
         result.renaissance?null:quiet(t('Copie le code maintenant. Il ne sera plus affiché après fermeture.')),
@@ -691,7 +696,6 @@ function manageAccess() {
         }));
       name.value='';
       start.value='';
-      end.value='';
       await renderRecords();
     }catch(error){output.replaceChildren(quiet(error.message));if(error.status===401)handle(error);}
     finally{submit.disabled=false;}
@@ -701,13 +705,11 @@ function manageAccess() {
   void renderRecords();
 }
 
-function editAccessRecord(row,refreshRows,scope) {
+function editAccessRecord(row,refreshRows,scope,courses) {
   const detailsBox=make('div',{class:'edit-access-record'});
   const name=make('input',{value:row.studentName??(/^[0-9]{2}$/.test(row.label)?'':row.label),maxLength:120});
-  const originalStart=row.subscriptionStart??(row.renaissance?accessDate(row.validFrom??row.startsAt):'');
-  const originalEnd=row.subscriptionEnd??accessDate(row.expiresAt,true);
+  const originalStart=row.subscriptionStart??'';
   const start=make('input',{type:'date',value:originalStart});
-  const end=make('input',{type:'date',value:originalEnd});
   const codeInput=row.renaissance&&!row.code?make('input',{type:'text',maxLength:128,autocomplete:'off'}):null;
   const errorText=make('p',{class:'quiet',role:'status'});
   const close=button(t('Annuler'),()=>detailsBox.remove());
@@ -715,8 +717,7 @@ function editAccessRecord(row,refreshRows,scope) {
     event.preventDefault();
     const fields={};
     if(row.renaissance&&name.value.trim()!==String(row.studentName??row.label).trim())fields.studentName=name.value.trim();
-    if(start.value!==originalStart)fields.subscriptionStart=start.value;
-    if(row.renaissance&&end.value!==originalEnd)fields.subscriptionEnd=end.value;
+    if(!row.renaissance&&start.value!==originalStart)fields.subscriptionStart=start.value;
     if(codeInput?.value.trim())fields.code=codeInput.value.trim();
     if(!Object.keys(fields).length){detailsBox.remove();return;}
     save.disabled=true;
@@ -737,23 +738,73 @@ function editAccessRecord(row,refreshRows,scope) {
   });
   form.append(make('div',{class:'field-grid'},
     row.renaissance?label(t('Nom de l’élève ou du groupe'),name):null,
-    label(t('Début de l’accès'),start),row.renaissance?label(t('Fin de l’accès'),end):null,
+    row.renaissance?null:label(t('Début de l’accès'),start),
     codeInput?label(t('Associer le code existant'),codeInput):null),
     wrap(save,close,revoke),errorText);
   detailsBox.append(title(row.studentName||row.label,'h3'),quiet(scope),form);
+  if(row.renaissance&&!row.revoked)detailsBox.append(classAccessEditor(row,courses,async updated=>{
+    await refreshRows();
+    editAccessRecord(updated,refreshRows,scope,courses);
+    modalBody.querySelector('.class-access-form select')?.focus();
+  }));
   const scrollBox=modalBody.querySelector('.access-table-scroll');
   modalBody.querySelector('.edit-access-record')?.remove();
   scrollBox?.after(detailsBox);
   (row.renaissance?name:start).focus();
 }
 
-function subscriptionNotice() {
-  let info=state.subscription;
+function classAccessEditor(row,courses,onSaved) {
+  const choices=courses.filter(c=>c.groups?.includes('renaissance'));
+  const months=coursesByMonth(choices);
+  const form=make('form',{class:'class-access-form'});
+  const status=make('p',{class:'quiet',role:'status'});
+  const start=make('input',{type:'date'});
+  const end=make('input',{type:'date'});
+  const save=make('button',{type:'submit',class:'primary',text:t('Enregistrer l’accès à la classe'),disabled:true});
+  const reset=()=>{
+    const course=choices.find(c=>c.id===select.value);
+    const existing=row.classAccess?.find(entry=>entry.courseId===course?.id);
+    start.value=existing?.startDate??course?.date??'';
+    end.value=existing?.endDate??'';
+    save.disabled=!course;
+  };
+  const select=make('select',{onchange:reset},make('option',{value:'',text:t('Choisir un cours')}),
+    [...months.entries()].map(([month,items])=>make('optgroup',{label:month},
+      items.map(course=>make('option',{value:course.id,text:formatDate(course.date)+' · '+course.title})))));
+  const currentClasses=make('ul',{class:'class-access-list'},(row.classAccess??[]).map(entry=>{
+    const course=choices.find(c=>c.id===entry.courseId);
+    if(!course)return null;
+    return make('li',{},button(course.title,()=>{select.value=course.id;reset();select.focus();}),
+      make('span',{class:'quiet',text:[formatDate(entry.startDate),entry.endDate?formatDate(entry.endDate):t('Sans échéance'),accessStatus(entry)].join(' · ')}));
+  }));
+  form.append(label(t('Classe de Renaissance'),select),
+    make('div',{class:'field-grid'},label(t('Début de l’accès'),start),label(t('Fin de l’accès (facultative)'),end)),
+    wrap(save),status);
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if(!select.value)return;
+    save.disabled=true;
+    try{
+      const updated=await api.updateAccessCode(row.id,{classAccess:{courseId:select.value,startDate:start.value,endDate:end.value}});
+      await onSaved(updated);
+      notify(t('Accès mis à jour.'));
+    }catch(error){
+      status.textContent=error.message;
+      if(error.status===401)handle(error);
+      save.disabled=false;
+    }
+  };
+  return make('div',{class:'class-access-editor'},title(t('Accès par classe'),'h3'),currentClasses,
+    !row.classAccess&&row.groups.includes('renaissance')?quiet(t('Le premier accès par classe remplace l’ancien accès au groupe Renaissance.')):null,
+    quiet(t('Par défaut, l’accès dure trois mois à partir du jour de la classe.')),form);
+}
+
+function subscriptionNotice(classId) {
+  let info=state.subscriptions?.[classId];
   if(!info||isAdmin()||tour)return null;
-  const reference=state.courses.find(c=>c.groups?.includes('renaissance'));
   const name=make('strong'), start=make('span'), end=make('span'), remaining=make('strong');
   const notice=make('div',{class:'subscription-notice'},name,start,end,
-    make('span',{},t('Temps restant')+' ',remaining));
+    make('span',{},t('Temps restant pour cette classe')+' ',remaining));
   const paintSubscription=()=>{
     name.hidden=!info.name;
     name.textContent=info.name;
@@ -766,23 +817,23 @@ function subscriptionNotice() {
     if(checking||!notice.isConnected)return;
     checking=true;
     try{
-      if(reference){
-        const fresh=await api.subscription(reference.id);
-        if(!notice.isConnected)return;
-        if(fresh.subscription)info=state.subscription=fresh.subscription;
-      }
+      const fresh=await api.subscription(classId);
+      if(!notice.isConnected)return;
+      if(fresh.subscription)info=state.subscriptions[classId]=fresh.subscription;
+      if(!fresh.subscription||info.expiresAt!=null&&info.expiresAt<=Date.now()||info.validFrom>Date.now()){
+        desk.stop();
+        await refresh();
+        notify(t('L’accès à cette classe n’est plus actif.'));
+      }else paintSubscription();
     }catch(error){
-      if(notice.isConnected&&error?.status===401){
-        logout();
-        notify(t('Cet accès n’est plus actif.'));
-        return;
+      if(!notice.isConnected)return;
+      if(error?.status===401)handle(error);
+      else if(error?.status===404){
+        desk.stop();
+        try{await refresh();notify(t('L’accès à cette classe n’est plus actif.'));}
+        catch(refreshError){if(refreshError.status===401)handle(refreshError);}
       }
     }finally{checking=false;}
-    if(!notice.isConnected)return;
-    if(info.expiresAt!=null&&info.expiresAt<=Date.now()){
-      logout();
-      notify(t('Accès expiré'));
-    }else paintSubscription();
   };
   subscriptionTimer=window.setInterval(update,30000);
   paintSubscription();
@@ -892,7 +943,7 @@ function renderCourse(c) {
     make('div',{},make('div',{class:'kicker',text:formatDate(c.date)}),title(c.title,'h1'),
       wrap(button(t('Infos sur les cours en ligne'),showZoomReel,{class:'primary zoom-trigger'}),isAdmin()?button(t('Modifier le cours'),startEdit,{class:'primary'}):null)),flyer),itinerary),
     make('button',{type:'button',class:'gate-motion',hidden:true,'aria-label':t('Mettre le fond animé en pause')}));
-  return [header,renderPlayer('students',c.players.students),renderResources(c.resources),
+  return [header,renderPlayer('students',c.players.students,false,c.id),renderResources(c.resources),
     c.note?make('section',{class:'paper section-gap',...(tour?{id:'tour-course-notes'}:{})},title(t('Notes du cours')),make('p',{class:'session-note',text:c.note})):null,
     tour?make('div',{id:'tour-show'},renderPlayer('show',c.players.show)):renderComments(c),
     tour?null:renderPlayer('show',c.players.show),renderMusicDownload(c)];
@@ -1141,13 +1192,13 @@ function previewTransition(key,list,index) {
   const rows=trimPlanForPreview(planSequence(list,track=>state.assets[track]?.duration||0),index);
   desk.play(key,[],{rows});
 }
-function renderPlayer(key,list,editing=false) {
+function renderPlayer(key,list,editing=false,classId=null) {
   const output=make('p',{class:'play-status',role:'status'});
   const pause=isAdmin()?pauseButton(key):null;
   statusFields.set(key,{output,pause});
   const head=make('div',{class:'player-header'},make('div',{class:'header-row'},title(labels[key]),
     make('span',{class:'quiet',text:list.length+(list.length===1?t(' morceau'):t(' morceaux'))})),
-    key==='students'&&!editing?subscriptionNotice():null,
+    key==='students'&&!editing?subscriptionNotice(classId):null,
     make('div',{class:'player-toolbar tools'},
       button(t('Tout lire'),()=>desk.play(key,list,playerSettings(key)),{class:'primary',disabled:!list.length}),
       pause,
