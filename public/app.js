@@ -712,7 +712,6 @@ function manageAccess(restore={}) {
   };
   const output=make('div',{role:'status'});
   const records=make('div',{},quiet(t('Chargement des codes…')));
-  let showOtherNumbered=false;
   let messageLanguage=currentLanguage();
   const languageOptions=[['fr','Français'],['es','Español'],['en','English']];
   const languageButtons=languageOptions.map(([language,name])=>button(name,()=>{
@@ -755,11 +754,10 @@ function manageAccess(restore={}) {
         ?row.classAccess.some(entry=>entry.expiresAt!=null)
         :row.expiresAt!=null;
       const datedNumbers=new Set(rows.filter(row=>numbered(row)&&!row.revoked&&hasEnd(row)).map(row=>row.label));
-      const otherNumbered=rows.filter(row=>numbered(row)&&datedNumbers.has(row.label)&&!hasEnd(row));
-      if(otherNumbered.some(row=>row.id===view.rowId))showOtherNumbered=true;
+      const roster=rows.filter(row=>!(numbered(row)&&datedNumbers.has(row.label)&&!hasEnd(row)));
       const headers=['Nom de l’élève ou du groupe','Code','Début de l’accès','Fin de l’accès','Temps restant','Modifier'];
       const table=make('table',{class:'access-table'},make('thead',{},make('tr',{},
-        headers.map(header=>make('th',{scope:'col',text:t(header)})))),make('tbody',{},rows.map((row,index)=>{
+        headers.map(header=>make('th',{scope:'col',text:t(header)})))),make('tbody',{},roster.map((row,index)=>{
           const scope=row.all?t('Tous les cours'):[
             ...row.groups.map(id=>accessGroups[id]?t(accessGroups[id]):id),
             ...row.courseIds.map(id=>courses.find(c=>c.id===id)?.title).filter(Boolean)
@@ -784,7 +782,7 @@ function manageAccess(restore={}) {
               selectRow();
               table.querySelector('.access-editor-row')?.remove();
               recordRow.querySelectorAll('[aria-controls]').forEach(control=>control.setAttribute('aria-expanded','false'));
-              (trigger??edit).focus();
+              (trigger??detailsControl).focus();
             };
             const editor=editAccessRecord(row,renderRecords,scope,courses,classId,selectRow,close,focusField,single?.courseId);
             recordRow.after(make('tr',{class:'access-editor-row',id:editorId},
@@ -792,14 +790,53 @@ function manageAccess(restore={}) {
             editor.focusControl?.focus();
           };
           if(view.rowId===row.id)reopen=openRow;
-          const rowName=row.studentName||row.label;
-          const scopeLine=rowName!==row.label?[row.label,scope].filter(Boolean).join(' · '):scope;
+          let rowName=row.studentName||row.label;
+          const scopeLine=quiet(rowName!==row.label?[row.label,scope].filter(Boolean).join(' · '):scope);
           const editControl=(caption,field,label=caption)=>{
             const control=button(caption,()=>openRow(field,control),{'aria-controls':editorId,
               'aria-expanded':'false','aria-label':label});
             return control;
           };
-          const edit=editControl(t('Modifier'),'',t('Modifier')+' · '+rowName);
+          const detailsCaption=t(row.renaissance&&!row.revoked?'Accès par classe':'Modifier');
+          const detailsControl=editControl(detailsCaption,row.renaissance&&!row.revoked?'start':'',detailsCaption+' · '+rowName);
+          const nameText=make('span',{text:rowName});
+          const nameError=make('p',{class:'quiet',role:'status'});
+          const nameField=make('input',{type:'text',size:16,maxLength:120,hidden:true,
+            'aria-label':t('Nom de l’élève ou du groupe')+' · '+row.label});
+          const toggleNameEditor=editing=>{
+            nameField.hidden=!editing;
+            nameText.hidden=editing;
+            editName.textContent=t(editing?'Enregistrer':'Modifier');
+            nameError.textContent='';
+            if(editing){nameField.value=rowName;nameField.focus();nameField.select();}
+          };
+          const saveName=async()=>{
+            const value=nameField.value.trim();
+            if(!value){nameField.focus();return;}
+            if(value===rowName){toggleNameEditor(false);editName.focus();return;}
+            nameField.disabled=editName.disabled=copy.disabled=true;
+            try{
+              await api.updateAccessCode(row.id,{studentName:value});
+              row.studentName=rowName=value;
+              nameText.textContent=value;
+              scopeLine.textContent=value!==row.label?[row.label,scope].filter(Boolean).join(' · '):scope;
+              copy.setAttribute('aria-label',t('Copier le message WhatsApp')+' · '+value);
+              toggleNameEditor(false);
+              notify(t('Accès mis à jour.'));
+            }catch(error){
+              nameError.textContent=error.message;
+              if(error.status===401)handle(error);
+            }finally{
+              nameField.disabled=editName.disabled=false;
+              copy.disabled=!row.code||row.revoked;
+              (nameField.hidden?editName:nameField).focus();
+            }
+          };
+          const editName=button(t('Modifier'),()=>nameField.hidden?toggleNameEditor(true):void saveName());
+          nameField.onkeydown=event=>{
+            if(event.key==='Enter'){event.preventDefault();void saveName();}
+            if(event.key==='Escape'){event.preventDefault();event.stopPropagation();toggleNameEditor(false);editName.focus();}
+          };
           const codeCell=row.code?make('code',{text:row.code}):row.renaissance?
             editControl('–','code',t('Associer le code existant')+' · '+rowName):'–';
           const dateCell=(date,field,label)=>row.revoked||(field==='end'&&!row.renaissance)
@@ -838,26 +875,15 @@ function manageAccess(restore={}) {
             }
           },{disabled:!row.code||row.revoked,'aria-label':t('Copier le message WhatsApp')+' · '+rowName});
           const recordRow=make('tr',{},
-            make('th',{scope:'row'},editControl(rowName,'name'),' ',copy,scopeLine?quiet(scopeLine):null),
+            make('th',{scope:'row'},nameText,row.renaissance?nameField:null,scopeLine,nameError),
             make('td',{},codeCell),
             make('td',{},dateCell(startDate,'start','Début de l’accès')),
             make('td',{},dateCell(endDate,'end','Fin de l’accès')),
-            make('td',{text:remaining}),make('td',{},edit));
+            make('td',{text:remaining}),make('td',{},row.renaissance?editName:null,' ',copy,' ',detailsControl));
           return recordRow;
         })));
-      const extraRows=otherNumbered.map(row=>table.tBodies[0].rows[rows.indexOf(row)]);
-      const visibility=extraRows.length?check(t('Afficher les autres accès numérotés'),showOtherNumbered,enabled=>{
-        if(!enabled&&otherNumbered.some(row=>row.id===view.rowId)){
-          table.querySelector('.access-editor-row')?.remove();
-          table.querySelectorAll('[aria-expanded=true]').forEach(control=>control.setAttribute('aria-expanded','false'));
-          selectRow();
-        }
-        showOtherNumbered=enabled;
-        extraRows.forEach(row=>{row.hidden=!enabled;});
-      }):null;
-      extraRows.forEach(row=>{row.hidden=!showOtherNumbered;});
-      records.replaceChildren(...[visibility,make('div',{class:'access-table-scroll',tabIndex:0,
-        'aria-label':t('Codes créés')},table)].filter(Boolean));
+      records.replaceChildren(make('div',{class:'access-table-scroll',tabIndex:0,
+        'aria-label':t('Codes créés')},table));
       if(reopen)reopen();
       else if(view.rowId)selectRow();
     }catch(error){records.replaceChildren(quiet(error.message));if(error.status===401)handle(error);}
@@ -889,7 +915,6 @@ function manageAccess(restore={}) {
 
 function editAccessRecord(row,refreshRows,scope,courses,classId,selectRow,onClose,focusField,onlyClassId) {
   const detailsBox=make('div',{class:'edit-access-record'});
-  const name=make('input',{value:row.studentName??(/^[0-9]{2}$/.test(row.label)?'':row.label),maxLength:120});
   const originalStart=row.subscriptionStart??'';
   const start=make('input',{type:'date',value:originalStart});
   const codeInput=row.renaissance&&!row.code?make('input',{type:'text',maxLength:128,autocomplete:'off'}):null;
@@ -901,7 +926,6 @@ function editAccessRecord(row,refreshRows,scope,courses,classId,selectRow,onClos
   const form=make('form',{onsubmit:async event=>{
     event.preventDefault();
     const fields={};
-    if(row.renaissance&&name.value.trim()!==String(row.studentName??row.label).trim())fields.studentName=name.value.trim();
     if(!row.renaissance&&start.value!==originalStart)fields.subscriptionStart=start.value;
     if(codeInput?.value.trim())fields.code=codeInput.value.trim();
     const classChange=classEditor?.changedAccess();
@@ -924,14 +948,13 @@ function editAccessRecord(row,refreshRows,scope,courses,classId,selectRow,onClos
     catch(error){errorText.textContent=error.message;if(error.status===401)handle(error);revoke.disabled=false;}
   });
   form.append(make('div',{class:'field-grid'},
-    row.renaissance?label(t('Nom de l’élève ou du groupe'),name):null,
     row.renaissance?null:label(t('Début de l’accès'),start),
     codeInput?label(t('Associer le code existant'),codeInput):null),
     classEditor?.section,wrap(save,close,revoke),errorText);
   const nameAndRef=row.studentName&&row.studentName!==row.label?
     row.studentName+' · '+row.label:row.label;
   detailsBox.append(title(nameAndRef,'h3'),quiet(scope),form);
-  let focusControl=row.renaissance?name:start;
+  let focusControl=row.renaissance?codeInput??detailsBox.querySelector('.class-access-form select')??close:start;
   if(focusField==='code'&&codeInput)focusControl=codeInput;
   if(row.renaissance&&(focusField==='start'||focusField==='end')){
     const classForm=detailsBox.querySelector('.class-access-form');
