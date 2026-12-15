@@ -153,7 +153,8 @@ function bindPointer(handle,move) {
 }
 
 export function openKineticPanel({diagram,transport,make,button,t,clock,title,onClose}) {
-  const panel=make('section',{class:'kinetic-window','aria-label':t('Diagramme cinétique synchronisé')});
+  const panel=make('section',{class:diagram.page?'kinetic-window kinetic-window-embedded':'kinetic-window',
+    'aria-label':t('Diagramme cinétique synchronisé')});
   const move=button(title||diagram.name,()=>{},{
     class:'kinetic-title',title:t('Déplacer le diagramme'),'aria-label':t('Déplacer le diagramme')
   });
@@ -190,10 +191,14 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,on
   };
   setOpacity(opacity.value);
   panel.append(make('div',{class:'kinetic-heading'},move,close),stage,
-    make('div',{class:'kinetic-footer'},play,elapsed,make('label',{},t('Opacité du diagramme'),opacity,opacityValue)));
+    make('div',{class:'kinetic-footer'},play,elapsed,make('label',{},
+      make('span',{class:'kinetic-opacity-label',text:t('Opacité du diagramme')}),opacity,opacityValue)));
   const windowWidth=()=>document.documentElement.clientWidth;
   const windowHeight=()=>window.innerHeight;
-  let geometry={left:Math.max(0,windowWidth()-472),top:20,width:450,height:420};
+  const fullMobileStage=page&&windowWidth()<=600;
+  let geometry=fullMobileStage
+    ? {left:6,top:8,width:windowWidth()-12,height:Math.min(windowHeight()-16,windowWidth()+74)}
+    : {left:Math.max(0,windowWidth()-472),top:20,width:450,height:420};
   const layout=next=>{
     const width=clamp(next.width,Math.min(260,windowWidth()),windowWidth());
     const height=clamp(next.height,Math.min(210,windowHeight()),windowHeight());

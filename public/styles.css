@@ -705,6 +705,19 @@ dialog .slide-with-media { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2f
 .tour-panel-controls button { color: white; background: transparent; border-color: var(--sky); }
 .tour-panel-controls button[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
 #tour-clock { font-variant-numeric: tabular-nums; font-weight: 700; margin-inline-end: .3rem; }
+.tour-pointed {outline:2px solid var(--sky);outline-offset:3px}
+.tour-pointer {
+  position:fixed;
+  z-index:19;
+  width:21px;
+  height:27px;
+  pointer-events:none;
+  background:var(--ink);
+  filter:drop-shadow(0 1px 2px #fff) drop-shadow(0 0 3px #fff);
+  clip-path:polygon(0 0, 100% 67%, 61% 69%, 81% 95%, 65% 100%, 44% 74%, 18% 97%);
+  transition:left .18s ease-out,top .18s ease-out;
+}
+@media (prefers-reduced-motion:reduce) {.tour-pointer {transition:none}}
 
 /* Compact practice player. Use the notebook's controls, typography and palette. */
 .player-body{display:grid;grid-template-columns:minmax(0,1fr) 2rem;gap:.45rem;align-items:start}
@@ -888,3 +901,20 @@ dialog:has(.access-roster){width:min(1480px,calc(100% - 1rem))}
 /* la vraie danse de l'Atelier dans la fenêtre : la molette ou le curseur règlent sa transparence */
 .kinetic-stage .kinetic-page {display:block;width:100%;height:100%;border:0;pointer-events:auto;opacity:var(--kinetic-opacity, .75);background:transparent}
 .kinetic-stage:has(.kinetic-page)::before {display:none}
+.kinetic-window-embedded :is(.kinetic-heading,.kinetic-footer) {
+  gap:.35rem;
+  padding:.12rem .4rem;
+}
+.kinetic-window-embedded :is(.kinetic-heading,.kinetic-footer) button {
+  min-height:1.85rem;
+  padding:.12rem .45rem;
+  font-size:.84rem;
+}
+.kinetic-window-embedded .kinetic-footer {flex-wrap:nowrap}
+.kinetic-window-embedded .kinetic-time {font-size:.84rem}
+@media (max-width:600px) {
+  .kinetic-window-embedded :is(.kinetic-heading,.kinetic-footer) {padding:.06rem .35rem}
+  .kinetic-window-embedded .kinetic-opacity-label {display:none}
+  .kinetic-window-embedded .kinetic-close {min-width:2.25rem}
+  .kinetic-window-embedded .kinetic-footer output {font-size:.76rem}
+}

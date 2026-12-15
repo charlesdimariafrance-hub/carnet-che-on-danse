@@ -1,5 +1,5 @@
-import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=2';
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=kinetic-view1';
+import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=3';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=visite-voix';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
 import {coursePart,courseFields,practiceFields,resourceKindFields,courseWithEdit,visiblePracticeLoop} from './course-edits.js?v=apply1';
 import {coursesByMonth} from './course-menu.js?v=course-menu1';
@@ -9,7 +9,7 @@ import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSl
 
 import { mapOrigin } from './map-origin.js?v=rythme';
 import { mountHero } from './hero.js?v=rythme';
-import { hasVisited, resumeVisit, startVisit, finishVisit, visitPhase, narrate, stopNarration } from './tour.js?v=rythme';
+import { hasVisited, resumeVisit, startVisit, finishVisit, visitPhase, visitPoint, narrate, stopNarration } from './tour.js?v=visite-voix';
 
 const $=(selector,root=document)=>root.querySelector(selector);
 const demo=previewMode();
@@ -20,6 +20,7 @@ let api=tour?tourApi():demo?new DemoApi():new OnlineApi();
 let tourStage=-1,tourTimer,tourMuted=false;
 const tourPanel=$('#tour-panel');
 const tourGroups=$('#tour-groups');
+let tourTarget,tourPointer;
 const modal=$('#modal'), modalBody=$('#modal-body');
 const labels={get students(){return t('Lecteur des élèves');},get show(){return t('Lecteur de représentation');}};
 const kinds={get video(){return t('Vidéo');},get image(){return t('Image ou costume');},get pdf(){return t('PDF ou livre');},get link(){return t('Lien');},get diagram(){return t('Diagramme cinétique');}};
@@ -420,9 +421,9 @@ function trackResources(item,kind,track,message='') {
     void fillResource(resource,panel);
     if(kind==='diagram'&&track&&canSyncDiagram(resource,state.assets)){
       viewer.append(button(t('Ouvrir le diagramme avec le Player'),()=>{
+        // Let the dialog finish closing before focusing the floating panel.
+        modal.addEventListener('close',()=>setKineticDiagram(track,true,resource),{once:true});
         closeModal();
-        track.diagramToggle.checked=true;
-        void syncKineticDiagram(track,resource);
       }));
     }
   }
@@ -575,12 +576,12 @@ const accessGroups={
 };
 
 const tourScenes=[
-  ['Accueil','Bienvenue dans le Carnet Che, on danse ! Sur cette page, les élèves entrent avec leur code personnel ou demandent un accès. Le menu permet de choisir l’espagnol, le français ou l’anglais.'],
+  ['Accueil','Bienvenue dans le carnet de danse ! Sur cette page, les élèves entrent avec leur code personnel ou demandent un accès. Le menu permet de choisir l’espagnol, le français ou l’anglais.'],
   ['Les groupes de cours','Le Carnet se divise en quatre groupes : les danses du brunch, les danses de la Renaissance et du Moyen Âge, les danses historiques et les danses françaises au Lycée.'],
   ['Les codes d’accès','Un code peut ouvrir un cours, plusieurs groupes ou tout le Carnet. Pour demander un code, choisis ton groupe et contacte Charles sur WhatsApp. Le professeur confirme le paiement et envoie le code.'],
   ['La fiche d’un cours','Chaque cours rassemble les danses travaillées. La liste des danses permet de retrouver le morceau correspondant dans le lecteur. Tu peux passer d’un cours à l’autre depuis la liste.'],
   ['Le lecteur des élèves','Le lecteur des élèves permet d’écouter un morceau ou d’enchaîner le programme du cours. La barre sonore sert à se déplacer dans le morceau. Le décompte de cinq secondes est facultatif.'],
-  ['Les repères, la carte et les ressources','Les repères permettent de répéter un passage en boucle. Pour les danses de la Renaissance, tu peux écouter l’air, regarder la danse et lire le passage d’Arbeau. Le bouton Cinétique et Laban ouvre le diagramme quand le professeur a ajouté son lien.'],
+  ['Les repères, la carte et les ressources','Les repères permettent de répéter un passage en boucle. Pour les danses de la Renaissance, tu peux écouter l’air, regarder la danse et lire le passage d’Arbeau. Le diagramme synchronisé suit la musique quand il est associé au morceau.'],
   ['Les notes et les cours en ligne','Voici le bouton Infos sur les cours en ligne. Il ouvre la vidéo de présentation des séances sur Zoom. Sous la vidéo, le lien de réservation mène à la page des cours et le bouton WhatsApp permet de joindre Charles.'],
   ['Le lecteur de représentation','Le lecteur de représentation sert à préparer l’ordre et les raccords entre les morceaux. Dans un instant, tu pourras essayer les commandes et changer de groupe pendant trois minutes.'],
   ['À toi d’essayer','Tu peux maintenant choisir un groupe, lancer une piste, ouvrir la carte ou essayer une boucle. Tu as trois minutes.']
@@ -591,7 +592,33 @@ function renderTourGroups(){
   if(tourGroups.hidden)return;
   tourGroups.replaceChildren(title(t('Les groupes de cours')),make('div',{class:'tour-drawers'},
     Object.values(accessGroups).map(name=>make('p',{class:'tour-drawer',text:t(name)}))));
-  if(tourStage===2)tourGroups.append(quiet(t('Deux mois coûtent 3 000 ARS en Argentine et 2 USD depuis l’étranger.')));
+  if(tourStage===2)tourGroups.append(quiet(t('Trois mois coûtent 3 000 ARS en Argentine et 2 USD depuis l’étranger.')));
+}
+
+const tourSelectors={
+  welcome:'.gate-intro',language:'#site-language',groups:'#tour-groups',
+  code:'#login [name=code]',price:'#tour-groups .note',
+  class:'.course-itinerary',menu:'#course-picker',
+  player:'#workspace .player-toolbar',marks:'#workspace .practice-marks',
+  speed:'#workspace .practice-sliders input',map:'#workspace .track-resources button',
+  resources:'#workspace .track-resources',online:'.zoom-trigger',show:'#tour-show .player-toolbar',
+  explore:'#workspace .player',
+};
+
+function pointTourAt(point) {
+  const target=$(tourSelectors[point]);
+  if(target!==tourTarget){
+    tourTarget?.classList.remove('tour-pointed');
+    tourTarget=target;
+    target?.classList.add('tour-pointed');
+    target?.scrollIntoView({block:'center',behavior:'instant'});
+  }
+  if(!tourPointer)return;
+  tourPointer.hidden=!target||tourStage===8;
+  if(tourPointer.hidden)return;
+  const box=target.getBoundingClientRect();
+  tourPointer.style.left=Math.max(0,Math.min(innerWidth-24,box.left+Math.min(box.width*.5,40)))+'px';
+  tourPointer.style.top=Math.max(0,Math.min(innerHeight-24,box.top+Math.min(box.height*.65,54)))+'px';
 }
 
 function closeTour(){
@@ -617,32 +644,31 @@ function repeatTourNarration(){
 function updateTour(){
   if(!tour)return;
   if(!resumeVisit()){closeTour();return;}
-  const phase=visitPhase(tour.startedAt,Date.now(),currentLanguage());
+  const now=Date.now(), language=currentLanguage();
+  const phase=visitPhase(tour.startedAt,now,language);
   const secondsLeft=Math.ceil(phase.remaining/1000);
   $('#tour-clock').textContent=String(Math.floor(secondsLeft/60))+':'+String(secondsLeft%60).padStart(2,'0');
-  if(phase.stage===tourStage)return;
-  if(tourStage===6)closeModal();
-  tourStage=phase.stage;
-  const [heading,description]=tourScenes[tourStage];
-  $('#tour-step').textContent=t(heading);
-  $('#tour-description').textContent=t(description);
-  if(tourStage===3)selected='tour-brunch';
-  if(tourStage===5||tourStage===8)selected='tour-renaissance';
-  render();
-  repeatTourNarration();
-  const target=['.gate-intro','#tour-groups','#tour-groups','.course-banner',
-    '#workspace .player','#workspace .track-resources','.course-banner','#tour-show','#workspace .player'][tourStage];
-  requestAnimationFrame(()=>$(target)?.scrollIntoView({block:'start',
-    behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}));
-  if(tourStage===6)setTimeout(()=>{
-    if(tourStage===6)showZoomReel({guided:true});
-  },850);
+  if(phase.stage!==tourStage){
+    tourStage=phase.stage;
+    const [heading,description]=tourScenes[tourStage];
+    $('#tour-step').textContent=t(heading);
+    $('#tour-description').textContent=t(description);
+    if(tourStage===3)selected='tour-brunch';
+    if(tourStage===5||tourStage===8)selected='tour-renaissance';
+    render();
+    if(phase.interactive)stopNarration();else repeatTourNarration();
+  }
+  if(phase.interactive&&tourPointer.hidden)return;
+  pointTourAt(visitPoint(tourStage,now-tour.startedAt,language));
+  if(phase.interactive)tourTarget?.classList.remove('tour-pointed');
 }
 
 async function enterTour(){
   if(!tour)return;
   api=tourApi();
   tourPanel.hidden=false;
+  tourPointer=make('span',{class:'tour-pointer','aria-hidden':'true',hidden:true});
+  document.body.append(tourPointer);
   document.body.classList.add('tour-active');
   $('.site-header').querySelector('.site-signatures').inert=true;
   $('.public-access').inert=true;
@@ -695,14 +721,14 @@ function requestAccess() {
     instructions.replaceChildren(local
       ? make('span',{},t('Virement de 3 000 ARS à l’alias '),make('strong',{text:'cheondan'}),t('. Envoie ton justificatif sur WhatsApp.'))
       : t('Depuis l’étranger, demande sur WhatsApp comment régler les 2 USD.'));
-    const request=t('Bonjour ! Je souhaite un accès de deux mois à ce groupe du Carnet : ') + t(accessGroups[group.value]) + '. ';
+    const request=t('Bonjour ! Je souhaite un accès de trois mois à ce groupe du Carnet : ') + t(accessGroups[group.value]) + '. ';
     const paymentNote=local?t('Je joins mon justificatif de virement de 3 000 ARS.'):t('Comment puis-je régler les 2 USD depuis l’étranger ?');
     contact.href='https://wa.me/5491127723816?text='+encodeURIComponent(request+paymentNote);
   };
   group.onchange=payment.onchange=update;
   update();
   openModal(t('Demander un accès au carnet'),make('div',{},
-    quiet(t('L’abonnement dure deux mois à partir de la date convenue après validation du paiement.')),
+    quiet(t('L’accès dure trois mois à partir de la date convenue après validation du paiement.')),
     make('div',{class:'field-grid access-request-fields'},label(t('Groupe de cours'),group),label(t('Lieu de paiement'),payment)),
     instructions,wrap(contact)));
 }
@@ -1765,10 +1791,7 @@ function renderTrack(key,list,item,index,editing) {
     Object.entries(trackResourceGroups)
       .filter(([kind])=>teacher||kind!=='link'||item.resources.some(resource=>resource.kind==='link'))
       .map(([kind,{label}])=>button(label,()=>trackResources(item,kind,u),{'aria-haspopup':'dialog'})));
-  const diagramCheck=check(t('Diagramme synchronisé'),false,enabled=>{
-    if(!enabled){closeKineticDiagram();return;}
-    void syncKineticDiagram(u);
-  });
+  const diagramCheck=check(t('Diagramme synchronisé'),false,enabled=>setKineticDiagram(u,enabled));
   u.diagramToggle=diagramCheck.querySelector('input');
   resourceButtons.append(diagramCheck);
   card.append(...[rowTitle,make('div',{class:'plot practice-plot'},canvas,loopBand,line),
@@ -1780,6 +1803,12 @@ function renderTrack(key,list,item,index,editing) {
   return card;
 }
 
+
+function setKineticDiagram(track,enabled,resource) {
+  if(!track.card.isConnected)return;
+  if(enabled)void syncKineticDiagram(track,resource);
+  else if(kineticSession?.track===track)closeKineticDiagram();
+}
 
 function closeKineticDiagram() {
   const session=kineticSession;
@@ -1814,7 +1843,7 @@ async function syncKineticDiagram(track,selectedResource) {
           if(!track.card.isConnected)return null;
           const playing=active()&&!desk.paused;
           const time=track.pendingSeek?cursorOf(track.entry):desk.position(track.key,track.id)??track.position??cursorOf(track.entry);
-          return {playing,time,rate:track.options?.rate||1,disabled:playing?track.pause.disabled:track.start.disabled};
+          return {playing,time,rate:track.options?.rate||1,disabled:active()?track.pause.disabled:track.start.disabled};
         },
         toggle(){
           if(active()&&!track.pause.disabled)track.pause.click();
@@ -2350,7 +2379,6 @@ languageSelect.addEventListener('change',()=>{
         const [heading,description]=tourScenes[tourStage];
         $('#tour-step').textContent=t(heading);
         $('#tour-description').textContent=t(description);
-        if(tourStage===6)setTimeout(()=>{if(tourStage===6)showZoomReel({guided:true});},100);
         repeatTourNarration();
       }
     });
