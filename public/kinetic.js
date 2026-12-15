@@ -1,10 +1,18 @@
 const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
 const finite=(value,fallback)=>Number.isFinite(value)?value:fallback;
 
+/* page de lecture de l'Atelier (Che, on danse !) : la vraie danse, pilotée par le Player */
+export function isDancePage(url) {
+  try{
+    const a=new URL(url);
+    return a.protocol==='https:'&&/(^|\.)cheondanse\.com$|^atelier-choregraphie\.vercel\.app$/i.test(a.hostname);
+  }catch{return false;}
+}
+
 export function isDiagramLink(resource) {
   const text=(resource.title||'').normalize('NFD').replace(/\p{Diacritic}/gu,'');
   return resource.kind==='link'&&(/\b(?:diagrammes?|cineti\w*|laban(?:otation)?|orbites)\b/i.test(text)
-    || isJsonLink(resource.url));
+    || isJsonLink(resource.url) || isDancePage(resource.url));
 }
 
 function isJsonLink(url) {
@@ -15,10 +23,11 @@ function isJsonLink(url) {
 }
 
 export function canSyncDiagram(resource,assets) {
-  return resource.kind==='diagram'&&Boolean(assets[resource.asset]?.mime==='application/json'||isJsonLink(resource.url));
+  return resource.kind==='diagram'&&Boolean(isDancePage(resource.url)||assets[resource.asset]?.mime==='application/json'||isJsonLink(resource.url));
 }
 
 export async function loadDiagram(resource,asset,signal) {
+  if(isDancePage(resource.url))return {page:resource.url,name:'',figures:[],duration:Infinity};
   if(resource.asset)return parseDiagram(await (await asset(resource.asset,signal)).text());
   if(!isJsonLink(resource.url))throw new Error('Joins le fichier JSON du diagramme pour le synchroniser.');
   let response;
@@ -151,20 +160,34 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,on
   const close=button('×',()=>destroy(true),{'aria-label':t('Fermer le diagramme'),class:'kinetic-close'});
   const stage=make('div',{class:'kinetic-stage'});
   const canvas=make('canvas',{'aria-hidden':'true'});
+  let page=null;
+  if(diagram.page){
+    const src=new URL(diagram.page);
+    src.searchParams.set('integre','1');
+    page=make('iframe',{src:src.href,title:t('Diagramme cinétique synchronisé'),allow:'autoplay',class:'kinetic-page'});
+  }
   const list=make('ol',{class:'kinetic-figures'},diagram.figures.map(figure=>
     make('li',{},button(clock(figure.t)+' · '+figure.name,()=>transport.seek(figure.t)))));
   const drawer=diagram.figures.length?make('details',{class:'kinetic-drawer'},
     make('summary',{text:t('Pas et figures')}),list):null;
-  stage.append(canvas,drawer??'');
+  stage.append(page??canvas,page?'':drawer??'');
   const play=button(t('Lire'),()=>transport.toggle(),{class:'primary'});
   const elapsed=make('output',{class:'kinetic-time'});
-  const opacity=make('input',{type:'range',min:0,max:100,value:75,
+  let saved=75;try{saved=Number(localStorage.getItem('che.kinetic.opacity'))||75;}catch{}
+  const opacity=make('input',{type:'range',min:5,max:100,value:saved,
     'aria-label':t('Opacité du diagramme'),oninput:event=>setOpacity(event.target.value)});
   const opacityValue=make('output');
   function setOpacity(value){
     stage.style.setProperty('--kinetic-opacity',String(Number(value)/100));
     opacityValue.textContent=value+' %';
+    try{localStorage.setItem('che.kinetic.opacity',String(value));}catch{}
   }
+  /* molette : plus ou moins transparent (de très transparent à 100 % = cache complètement le Player) */
+  const wheel=event=>{
+    event.preventDefault();
+    opacity.value=String(clamp(Number(opacity.value)+(event.deltaY<0?5:-5),5,100));
+    setOpacity(opacity.value);
+  };
   setOpacity(opacity.value);
   panel.append(make('div',{class:'kinetic-heading'},move,close),stage,
     make('div',{class:'kinetic-footer'},play,elapsed,make('label',{},t('Opacité du diagramme'),opacity,opacityValue)));
@@ -190,6 +213,16 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,on
     });
   }
   drag(move,(g,x,y)=>layout({...g,left:g.left+x,top:g.top+y}));
+  panel.addEventListener('wheel',wheel,{passive:false});
+  /* les boutons de la danse (Lire, Pause, Revenir au début, barre, figures) commandent le Player */
+  const command=event=>{
+    if(!page||event.source!==page.contentWindow||event.data?.che!=='cmd')return;
+    const {action,t:time}=event.data;
+    if(action==='toggle')transport.toggle();
+    else if(action==='restart'){transport.seek(0);if(transport.state()?.playing)transport.toggle();}
+    else if(action==='seek'&&Number.isFinite(time))transport.seek(Math.max(0,time));
+  };
+  window.addEventListener('message',command);
   for(const edge of ['n','ne','e','se','s','sw','w','nw']){
     const resize=button('',()=>{},{class:'kinetic-handle',dataset:{edge},'aria-label':t('Redimensionner le diagramme')+' '+edge.toUpperCase()});
     drag(resize,(g,x,y)=>{
@@ -201,11 +234,12 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,on
     });
     panel.append(resize);
   }
-  let frame=0,lastTime=-1,lastWidth=0,lastHeight=0;
+  let frame=0,lastTime=-1,lastWidth=0,lastHeight=0,lastSent=0;
   const resizeWindow=()=>layout(geometry);
   function destroy(restoreFocus=false){
     cancelAnimationFrame(frame);
     window.removeEventListener('resize',resizeWindow);
+    window.removeEventListener('message',command);
     panel.remove();
     onClose(restoreFocus);
   }
@@ -216,8 +250,15 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,on
     const state=transport.state();
     if(!state){destroy();return;}
     const time=clamp(state.time,0,diagram.duration);
+    if(page){
+      const now=performance.now();
+      if(now-lastSent>90&&page.contentWindow){
+        lastSent=now;
+        page.contentWindow.postMessage({che:'sync',t:state.time,playing:state.playing,rate:state.rate||1},'*');
+      }
+    }
     const width=canvas.clientWidth,height=canvas.clientHeight;
-    if(time!==lastTime||width!==lastWidth||height!==lastHeight){
+    if(!page&&time!==lastTime||width!==lastWidth||height!==lastHeight){
       draw(canvas,diagram,time);
       lastTime=time;lastWidth=width;lastHeight=height;
     }

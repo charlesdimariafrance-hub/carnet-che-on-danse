@@ -1,4 +1,4 @@
-import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=1';
+import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=2';
 import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=kinetic-view1';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
 import {coursePart,courseFields,practiceFields,resourceKindFields,courseWithEdit,visiblePracticeLoop} from './course-edits.js?v=apply1';
@@ -1814,7 +1814,7 @@ async function syncKineticDiagram(track,selectedResource) {
           if(!track.card.isConnected)return null;
           const playing=active()&&!desk.paused;
           const time=track.pendingSeek?cursorOf(track.entry):desk.position(track.key,track.id)??track.position??cursorOf(track.entry);
-          return {playing,time,disabled:playing?track.pause.disabled:track.start.disabled};
+          return {playing,time,rate:track.options?.rate||1,disabled:playing?track.pause.disabled:track.start.disabled};
         },
         toggle(){
           if(active()&&!track.pause.disabled)track.pause.click();
