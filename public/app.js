@@ -655,20 +655,22 @@ function repeatTourNarration(){
 }
 
 function renderTourDiagram(record) {
+  if(tourStage!==5)return null;
   const track=record.players.students.find(item=>/pavane/i.test(itemTitle(item))&&
     item.resources.some(resource=>resource.kind==='diagram'));
-  if(tourStage!==5||!track)return null;
+  const ui=controls.get(track?.id);
+  if(!ui)return null;
   const source=track.resources.find(resource=>resource.kind==='diagram');
   const url=new URL(source.url);
   url.searchParams.set('integre','1');
   url.searchParams.set('lang',currentLanguage());
   const duration=trackDuration(track)||220;
   const frame=make('iframe',{src:url.href,title:t('Diagramme cinétique synchronisé'),tabIndex:-1});
-  const position=make('progress',{max:duration,value:0,'aria-label':itemTitle(track)});
-  const elapsed=make('output');
+  const timeline=make('div',{class:'tour-diagram-timeline'});
   const section=make('section',{id:'tour-diagram',class:'paper',hidden:true},
-    title(itemTitle(track)),frame,make('div',{class:'tour-diagram-transport'},position,elapsed));
-  tourDiagram={section,frame,position,elapsed,duration,origin:url.origin};
+    title(itemTitle(track)),frame,timeline);
+  tourDiagram={section,frame,timeline,ui,duration,origin:url.origin};
+  if(!state.assets[track.asset]?.peaks)void waveFor(track).catch(()=>{});
   return section;
 }
 
@@ -695,11 +697,16 @@ function updateTour(){
   if(phase.interactive&&tourPointer.hidden)return;
   const diagramElapsed=tourDiagramElapsed(elapsed,language);
   if(tourStage===5&&tourDiagram&&diagramElapsed>=0){
-    const {section,frame,position,elapsed:label,duration,origin}=tourDiagram;
-    section.hidden=false;
+    const {section,frame,timeline,ui,duration,origin}=tourDiagram;
+    if(section.hidden){
+      ui.diagramToggle.checked=true;
+      timeline.append(ui.canvas.closest('.practice-plot'),
+        make('div',{class:'tour-diagram-transport'},ui.diagramToggle.closest('label'),ui.time));
+      section.hidden=false;
+      paint(ui);
+    }
     const time=Math.min(74+diagramElapsed/1000,duration);
-    position.value=time;
-    label.textContent=clock(time)+' / '+clock(duration);
+    updateCursor(ui,time);
     frame.contentWindow?.postMessage({che:'sync',t:time,playing:true,rate:1},origin);
     pointTourAt('diagram');
     return;
@@ -1271,7 +1278,8 @@ function renderCourse(c) {
     make('div',{},make('div',{class:'kicker',text:formatDate(c.date)}),title(c.title,'h1'),
       wrap(button(t('Infos sur les cours en ligne'),showZoomReel,{class:'primary zoom-trigger'}),isAdmin()?button(t('Modifier le cours'),startEdit,{class:'primary'}):null)),flyer),itinerary),
     make('button',{type:'button',class:'gate-motion',hidden:true,'aria-label':t('Mettre le fond animé en pause')}));
-  return [header,tour?renderTourDiagram(c):null,renderPlayer('students',c.players.students,false,c.id),renderResources(c.resources),
+  const players=renderPlayer('students',c.players.students,false,c.id);
+  return [header,tour?renderTourDiagram(c):null,players,renderResources(c.resources),
     c.note?make('section',{class:'paper section-gap',...(tour?{id:'tour-course-notes'}:{})},title(t('Notes du cours')),make('p',{class:'session-note',text:c.note})):null,
     tour?make('div',{id:'tour-show'},renderPlayer('show',c.players.show)):renderComments(c),
     tour?null:renderPlayer('show',c.players.show),renderMusicDownload(c)];

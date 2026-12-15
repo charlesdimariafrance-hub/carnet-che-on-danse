@@ -712,14 +712,15 @@ dialog .slide-with-media { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2f
 #tour-diagram { margin-block:.8rem; padding:.6rem; }
 #tour-diagram h2 { font-size:1.2rem; margin:0 0 .35rem; }
 #tour-diagram iframe {
-  display:block; width:100%; height:min(48dvh,19rem); border:1px solid var(--line);
+  display:block; width:100%; height:min(43dvh,17rem); border:1px solid var(--line);
   border-radius:var(--radius); background:var(--paper);
 }
 .tour-diagram-transport {
-  display:flex; align-items:center; gap:.5rem; margin-top:.4rem;
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:.3rem .6rem; margin-top:.35rem; font-size:.85rem;
   font-variant-numeric:tabular-nums;
 }
-.tour-diagram-transport progress { flex:1; min-width:0; accent-color:var(--wine); }
+#tour-diagram .practice-plot { height:2.25rem; margin-top:.35rem; background:#e0eaf5; }
 .tour-pointed {outline:2px solid var(--sky);outline-offset:3px}
 .tour-pointer {
   position:fixed;
