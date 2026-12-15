@@ -462,8 +462,14 @@ function trackResources(item,kind,track,message='') {
       }));
     }
   }
-  choices.append(...buttons);
-  content.append(choices,viewer);
+  if(kind==='diagram'&&resources.length===1){
+    const name=resources[0].title;
+    if(name)content.append(quiet(name));
+  }else{
+    choices.append(...buttons);
+    content.append(choices);
+  }
+  content.append(viewer);
   show(resources[0],0);
 }
 function slideVideo(url,name) {
