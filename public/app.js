@@ -1,5 +1,5 @@
-import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=figures2';
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=visite-professeur';
+import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=figures-entete';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=figures-entete';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
 import {coursePart,courseFields,practiceFields,resourceKindFields,courseWithEdit,visiblePracticeLoop} from './course-edits.js?v=apply1';
 import {coursesByMonth} from './course-menu.js?v=course-menu1';
@@ -1908,7 +1908,7 @@ async function syncKineticDiagram(track,selectedResource) {
     const diagram=await loadDiagram(source,(id,signal)=>client.asset(id,signal),controller.signal);
     if(kineticSession!==session||!track.card.isConnected)return;
     const active=()=>desk.player===track.key&&(desk.trackId===track.id||track.wasPlaying);
-    session.panel=openKineticPanel({diagram,make,button,t,clock,title:source.title||diagram.name,
+    session.panel=openKineticPanel({diagram,make,button,t,clock,title:source.title||diagram.name,trackTitle:itemTitle(track.entry),
       transport:{
         state(){
           if(!track.card.isConnected)return null;

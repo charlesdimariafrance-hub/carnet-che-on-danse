@@ -923,7 +923,9 @@ dialog:has(.access-roster){width:min(1480px,calc(100% - 1rem))}
   background:rgba(21,35,53,.74);
   color:white;
 }
-.kinetic-window-embedded .kinetic-drawer summary {cursor:pointer;color:inherit}
+.kinetic-figures-status {margin:.25rem 0;font-size:.85rem}
+.kinetic-figures-toggle {flex:none;min-height:2rem}
+.kinetic-figures-toggle[aria-expanded=true] {background:var(--sky-soft,#dfecf8)}
 .kinetic-window-embedded .kinetic-figures button {
   min-height:2rem;
   padding:.2rem .4rem;

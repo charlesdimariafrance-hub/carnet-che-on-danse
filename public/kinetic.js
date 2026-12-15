@@ -1,14 +1,29 @@
+import { pavaneParts, pavaneMarks } from './pavane-figures.js?v=1';
+
 const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
 const finite=(value,fallback)=>Number.isFinite(value)?value:fallback;
 // Public read endpoint used by the Atelier. No team code or media requests.
 const atelierProject='https://bizuvwzgtmoosadxouqk.supabase.co/rest/v1/rpc/armoire_danza';
 const atelierPublicKey='sb_publishable_jksOvhfLGclbESfh1GSmLg_SupXXqXH';
 const beatsPerMeasure={'2/4':2,'3/4':3,'4/4':4,'6/8':2,'9/8':3,'12/8':4};
+const pavaneId='0a219cbf-209e-4830-8a88-cb23e71a4d07';
+const atelierIdPattern=/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}/i;
 
-async function loadAtelierFigures(page,t,signal) {
-  const params=new URL(page).searchParams;
-  const id=(params.get('d')||params.get('lecteur')||'').replace(/^c:/,'');
-  if(!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id))return [];
+function atelierId(page){
+  const url=new URL(page);
+  const fragment=new URLSearchParams(url.hash.slice(1).replace(/^\?/,''));
+  return atelierIdPattern.exec(url.searchParams.get('d')||url.searchParams.get('lecteur')||
+    fragment.get('d')||fragment.get('lecteur')||url.pathname)?.[0]?.toLowerCase();
+}
+const partName=(kind,number,t)=>t(kind==='c'?'Partie chantée':'Partie instrumentale')+' '+Math.max(1,number|0);
+function savedPavaneFigures(t){
+  return [
+    ...pavaneParts.map(([time,kind,number])=>({t:time,section:true,name:partName(kind,number,t)})),
+    ...pavaneMarks.map(([time,name])=>({t:time,name})),
+  ];
+}
+
+async function loadAtelierFigures(id,t,signal) {
   const response=await fetch(atelierProject,{
     method:'POST',signal,credentials:'omit',
     headers:{'Content-Type':'application/json',apikey:atelierPublicKey},
@@ -27,7 +42,7 @@ async function loadAtelierFigures(page,t,signal) {
   return [
     ...parts.filter(Boolean).map(part=>({
       t:Number(part.t)*secondsPerMeasure,section:true,
-      name:t(part.k==='c'?'Partie chantée':'Partie instrumentale')+' '+Math.max(1,part.n|0),
+      name:partName(part.k,part.n,t),
     })),
     ...marks.filter(Boolean).map(mark=>({t:Number(mark.t)*secondsPerMeasure,name:mark.name})),
   ];
@@ -184,7 +199,7 @@ function bindPointer(handle,move) {
   });
 }
 
-export function openKineticPanel({diagram,transport,make,button,t,clock,title,onClose}) {
+export function openKineticPanel({diagram,transport,make,button,t,clock,title,trackTitle='',onClose}) {
   const panel=make('section',{class:diagram.page?'kinetic-window kinetic-window-embedded':'kinetic-window',
     'aria-label':t('Diagramme cinétique synchronisé')});
   const move=button(title||diagram.name,()=>{},{
@@ -201,9 +216,17 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,on
     page=make('iframe',{src:src.href,title:t('Diagramme cinétique synchronisé'),allow:'autoplay',class:'kinetic-page'});
   }
   const list=make('ol',{class:'kinetic-figures'});
-  const drawer=make('details',{class:'kinetic-drawer',hidden:true},
-    make('summary',{text:t('Pas et figures')}),list);
+  const figuresStatus=make('p',{class:'kinetic-figures-status',role:'status',hidden:true});
+  const drawer=make('div',{id:'kinetic-figures-drawer',class:'kinetic-drawer',hidden:true},figuresStatus,list);
+  const figuresButton=button(t('Figures'),()=>{
+    drawer.hidden=!drawer.hidden;
+    figuresButton.setAttribute('aria-expanded',String(!drawer.hidden));
+  },{class:'kinetic-figures-toggle','aria-expanded':'false','aria-controls':drawer.id});
   let figures=[], activeFigure=-1;
+  function setFigureStatus(key){
+    figuresStatus.hidden=!key;
+    figuresStatus.textContent=key?t(key):'';
+  }
   function setFigures(items){
     figures=items.filter(item=>typeof item?.name==='string'&&item.name.trim()&&Number.isFinite(item.t)&&item.t>=0)
       .sort((a,b)=>a.t-b.t);
@@ -211,13 +234,22 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,on
     list.replaceChildren(...figures.map(figure=>make('li',{},
       button(clock(figure.t)+' · '+figure.name,()=>transport.seek(figure.t),
         figure.section?{class:'kinetic-section'}:{}))));
-    drawer.hidden=!figures.length;
+    setFigureStatus(figures.length?'':'Aucune figure disponible.');
   }
-  setFigures(diagram.figures);
+  const id=diagram.page?atelierId(diagram.page):null;
+  const knownPavane=diagram.page&&(id===pavaneId||
+    (!id&&/pavane.*belle/i.test(trackTitle)&&/pavane|pavana/i.test(title||'')));
+  setFigures(knownPavane?savedPavaneFigures(t):diagram.figures);
   stage.append(page??canvas,drawer);
-  if(diagram.page)void loadAtelierFigures(diagram.page,t,figureRequest.signal).then(items=>{
-    if(!figureRequest.signal.aborted)setFigures(items);
-  }).catch(()=>{});
+  if(id){
+    if(!figures.length)setFigureStatus('Chargement des figures…');
+    const signal=AbortSignal.any([figureRequest.signal,AbortSignal.timeout(5000)]);
+    void loadAtelierFigures(id,t,signal).then(items=>{
+      if(!figureRequest.signal.aborted&&(items.length||!figures.length))setFigures(items);
+    }).catch(()=>{
+      if(!figureRequest.signal.aborted&&!figures.length)setFigureStatus('Impossible de charger les figures.');
+    });
+  }
   const play=button(t('Lire'),()=>transport.toggle(),{class:'primary'});
   const elapsed=make('output',{class:'kinetic-time'});
   let saved=75;try{saved=Number(localStorage.getItem('che.kinetic.opacity'))||75;}catch{}
@@ -237,7 +269,7 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,on
     setOpacity(opacity.value);
   };
   setOpacity(opacity.value);
-  panel.append(make('div',{class:'kinetic-heading'},move,close),stage,
+  panel.append(make('div',{class:'kinetic-heading'},move,figuresButton,close),stage,
     make('div',{class:'kinetic-footer'},play,elapsed,make('label',{},
       make('span',{class:'kinetic-opacity-label',text:t('Opacité du diagramme')}),opacity,opacityValue)));
   const windowWidth=()=>document.documentElement.clientWidth;
@@ -303,7 +335,7 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,on
     const state=transport.state();
     if(!state){destroy();return;}
     const time=clamp(state.time,0,diagram.duration);
-    if(drawer.open){
+    if(!drawer.hidden){
       const nextFigure=figures.findLastIndex(figure=>figure.t<=time+.01);
       if(nextFigure!==activeFigure){
         list.children[activeFigure]?.firstElementChild.removeAttribute('aria-current');
@@ -336,3 +368,4 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,on
   tick();
   return {destroy};
 }
+

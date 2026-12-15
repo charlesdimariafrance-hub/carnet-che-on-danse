@@ -1,0 +1,41 @@
+// Public Atelier Pavane, 0a219cbf-209e-4830-8a88-cb23e71a4d07. Times in seconds.
+export const pavaneParts=[
+  [0.0, "i", 1],
+  [38.487, "c", 1],
+  [73.073, "i", 2],
+  [107.72, "c", 2],
+  [143.155, "i", 3]
+];
+export const pavaneMarks=[
+  [4.925, "Révérence"],
+  [9.656, "Continenze"],
+  [14.243, "Révérence"],
+  [17.186, "Continenze gauche droite"],
+  [21.721, "Avancez"],
+  [29.277, "Desmarchez"],
+  [38.491, "Traversez"],
+  [51.91, "Conversion"],
+  [56.095, "Main gauche échangez"],
+  [64.362, "Main droite échangez"],
+  [73.07, "Tour à gauche"],
+  [81.727, "Tour à droite"],
+  [90.253, "Avancez"],
+  [98.694, "Desmarchez"],
+  [107.721, "Traversez"],
+  [114.876, "Homme dehors dame dedans"],
+  [120.56, "Conversion"],
+  [125.446, "Main gauche"],
+  [129.422, "Échangez"],
+  [134.292, "Main droite"],
+  [138.137, "Échangez"],
+  [143.16, "Tour à gauche"],
+  [151.675, "Tour à droite"],
+  [160.127, "Avancez"],
+  [168.453, "Desmarchez"],
+  [177.206, "Traversez"],
+  [190.52, "Conversion"],
+  [195.625, "Tour à gauche"],
+  [203.959, "Révérence"],
+  [208.388, "Révérence"],
+  [214.879, "Fin"]
+];
