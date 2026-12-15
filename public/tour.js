@@ -3,7 +3,7 @@ import { subtitles } from './tour-subtitles.js?v=1';
 
 const recordKey='che.carnet.visit';
 const sessionKey='che.carnet.visit.session';
-const reviewKey='che.carnet.visit.professor';
+const reviewKey=shared=>shared?'che.carnet.visit.shared':'che.carnet.visit.professor';
 const minute=60_000;
 export const visitDuration=5*minute;
 export const guidedDuration=2*minute;
@@ -80,21 +80,21 @@ export function finishVisit(visit,local=localStorage,session=sessionStorage){
   try{session.removeItem(sessionKey);}catch{}
 }
 
-export function startReview(session=sessionStorage){
+export function startReview(session=sessionStorage,shared=false){
   const review={startedAt:Date.now()};
-  session.setItem(reviewKey,JSON.stringify(review));
+  session.setItem(reviewKey(shared),JSON.stringify(review));
   return review;
 }
 
-export function resumeReview(session=sessionStorage){
+export function resumeReview(session=sessionStorage,shared=false){
   try{
-    const review=JSON.parse(session.getItem(reviewKey)||'null');
+    const review=JSON.parse(session.getItem(reviewKey(shared))||'null');
     return Number.isFinite(review?.startedAt)&&visitPhase(review.startedAt).remaining>0?review:null;
   }catch{return null;}
 }
 
-export function finishReview(session=sessionStorage){
-  try{session.removeItem(reviewKey);}catch{}
+export function finishReview(session=sessionStorage,shared=false){
+  try{session.removeItem(reviewKey(shared));}catch{}
 }
 
 let recording;

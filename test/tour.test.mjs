@@ -56,6 +56,7 @@ test('the tour samples use real tracks, with the Pavane paired with its diagram'
     const renaissance=state.courses.find(course=>course.groups[0]==='renaissance');
     assert.equal(renaissance.players.students[0].asset,track.asset);
     assert.equal(renaissance.players.students[0].resources[0].kind,'diagram');
+    assert.match(renaissance.players.students[0].resources.find(resource=>resource.kind==='pdf').url,/Pavana_francesa\.pdf$/);
     assert.equal(renaissance.players.show[0].asset,track.asset);
     assert.equal((await api.asset(track.asset)).type,'audio/mpeg');
     await assert.rejects(api.asset('unknown-media'));

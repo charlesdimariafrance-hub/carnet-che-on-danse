@@ -954,3 +954,27 @@ dialog:has(.access-roster){width:min(1480px,calc(100% - 1rem))}
   .kinetic-window-embedded .kinetic-close {min-width:2.25rem}
   .kinetic-window-embedded .kinetic-footer output {font-size:.76rem}
 }
+
+.kinetic-heading {background:color-mix(in srgb,var(--card) 80%,transparent)}
+.kinetic-heading .kinetic-figures-toggle {
+  background:rgb(21 35 53 / .68);
+  border-color:rgb(21 35 53 / .36);
+  color:rgb(255 255 255 / .93);
+}
+.kinetic-heading .kinetic-figures-toggle:is(:hover,[aria-expanded=true]) {background:rgb(21 35 53 / .83)}
+.kinetic-window:has(.kinetic-voice) {grid-template-rows:auto minmax(0,1fr) auto auto}
+.kinetic-voice {
+  pointer-events:auto;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:.4rem;
+  min-height:1.65rem;
+  padding:0 .45rem;
+  border-radius:0 0 var(--radius) var(--radius);
+  background:rgb(21 35 53 / .68);
+  color:rgb(255 255 255 / .93);
+  font-size:.76rem;
+}
+.kinetic-voice input {width:clamp(4rem,24vw,8rem);accent-color:rgb(230 240 250 / .78)}
+.kinetic-voice output {min-width:5ch;font-variant-numeric:tabular-nums;text-align:right}

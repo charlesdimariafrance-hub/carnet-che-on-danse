@@ -495,6 +495,7 @@ const messages = {
   "Stockage indisponible": ["Almacenamiento no disponible","Storage unavailable"],
   "Ce code est incorrect.": ["El código es incorrecto.","This code is incorrect."],
   "Ajoute de nouveau le fichier dans la démonstration.": ["Volvé a agregar el archivo en la demostración.","Add the file to the demo again."],
+  "Voix des pas": ["Voz de los pasos","Step narration"],
   "Géocodage indisponible.": ["Geocodificación no disponible.","Geocoding unavailable."]
 };
 const locales = {"fr":"fr-FR","es":"es-AR","en":"en-GB"};

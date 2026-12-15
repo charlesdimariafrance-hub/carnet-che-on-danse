@@ -1,4 +1,4 @@
-import { t } from './i18n.js?v=rythme';
+import { t, currentLanguage } from './i18n.js?v=visite-partagee';
 export const uid=()=>crypto.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2);
 const core={version:1,courses:[],assets:{},comments:{}};
 export const defaultSlides=[
@@ -121,6 +121,11 @@ const atelierPavane={
   page:'https://atelier-choregraphie.vercel.app/danse.html?d=0a219cbf-209e-4830-8a88-cb23e71a4d07',
   audio:'https://atelier-choregraphie.vercel.app/sons/pavane-musique.mp3',
   title:'Pavane — Belle qui tient ma vie',
+  pdf:{
+    fr:['Pavane française','Pavane_francaise.pdf'],
+    es:['Pavana francesa','Pavana_francesa.pdf'],
+    en:['French Pavane','French_Pavane.pdf']
+  },
 };
 
 export function tourApi(){
@@ -147,15 +152,21 @@ export function tourApi(){
         if(group==='renaissance'){
           const index=course.players.students.findIndex(track=>/pavane/i.test(track.title||assets[track.asset]?.name||''));
           const pavane=index>=0?course.players.students.splice(index,1)[0]:null;
+          const language=currentLanguage();
+          const [title,file]=Object.hasOwn(atelierPavane.pdf,language)?atelierPavane.pdf[language]:atelierPavane.pdf.es;
+          const pdf={id:'tour-pavane-pdf',kind:'pdf',title,
+            url:new URL('visite/pdf/'+file,import.meta.url).href};
           if(pavane){
+            pavane.resources=[...(pavane.resources??[])];
             if(!pavane.resources.some(resource=>resource.kind==='diagram'))
               pavane.resources.push({id:'tour-pavane-diagram',kind:'diagram',title:atelierPavane.title,url:atelierPavane.page});
+            pavane.resources.push(pdf);
             course.players.students.unshift(pavane);
           }else{
             const fallback={id:'tour-pavane-atelier',kind:'audio',name:atelierPavane.title+'.mp3',mime:'audio/mpeg',duration:220};
             assets[fallback.id]=fallback;
             course.players.students.unshift({...newEntry(fallback),id:'tour-pavane',title:atelierPavane.title,
-              resources:[{id:'tour-pavane-diagram',kind:'diagram',title:atelierPavane.title,url:atelierPavane.page}]});
+              resources:[{id:'tour-pavane-diagram',kind:'diagram',title:atelierPavane.title,url:atelierPavane.page},pdf]});
           }
         }
         return course;

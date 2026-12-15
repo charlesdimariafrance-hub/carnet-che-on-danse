@@ -213,6 +213,7 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,tr
   if(diagram.page){
     const src=new URL(diagram.page);
     src.searchParams.set('integre','1');
+    src.searchParams.set('v','voix1');
     page=make('iframe',{src:src.href,title:t('Diagramme cinétique synchronisé'),allow:'autoplay',class:'kinetic-page'});
   }
   const list=make('ol',{class:'kinetic-figures'});
@@ -261,9 +262,36 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,tr
     opacityValue.textContent=value+' %';
     try{localStorage.setItem('che.kinetic.opacity',String(value));}catch{}
   }
+  let voiceDb=0,lastVoiceSent=-Infinity;
+  const voiceLabel=t('Voix des pas');
+  const voiceValue=make('output');
+  function setVoice(value){
+    voiceDb=clamp(Number(value)||0,-30,9);
+    voiceValue.textContent=(voiceDb>0?'+':'')+voiceDb+' dB';
+    voiceSlider.setAttribute('aria-valuetext',voiceValue.textContent);
+    try{localStorage.setItem('che.kinetic.voiceDb',String(voiceDb));}catch{}
+    sendVoice();
+  }
+  function sendVoice(){
+    page?.contentWindow?.postMessage({che:'voice-gain',db:voiceDb},'*');
+    lastVoiceSent=performance.now();
+  }
+  const voiceSlider=make('input',{type:'range',min:-30,max:9,step:1,value:0,
+    'aria-label':voiceLabel,oninput:event=>setVoice(event.target.value)});
+  if(page){
+    try{voiceSlider.value=localStorage.getItem('che.kinetic.voiceDb')??'0';}catch{}
+    setVoice(voiceSlider.value);
+    page.addEventListener('load',sendVoice);
+  }
   /* molette : plus ou moins transparent (de très transparent à 100 % = cache complètement le Player) */
   const wheel=event=>{
     if(drawer.contains(event.target))return;
+    if(event.target===voiceSlider){
+      event.preventDefault();
+      voiceSlider.value=String(clamp(voiceDb+(event.deltaY<0?1:-1),-30,9));
+      setVoice(voiceSlider.value);
+      return;
+    }
     event.preventDefault();
     opacity.value=String(clamp(Number(opacity.value)+(event.deltaY<0?5:-5),5,100));
     setOpacity(opacity.value);
@@ -271,7 +299,9 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,tr
   setOpacity(opacity.value);
   panel.append(make('div',{class:'kinetic-heading'},move,figuresButton,close),stage,
     make('div',{class:'kinetic-footer'},play,elapsed,make('label',{},
-      make('span',{class:'kinetic-opacity-label',text:t('Opacité du diagramme')}),opacity,opacityValue)));
+      make('span',{class:'kinetic-opacity-label',text:t('Opacité du diagramme')}),opacity,opacityValue)),
+    page?make('label',{class:'kinetic-voice',title:voiceLabel},
+      make('span',{text:voiceLabel}),voiceSlider,voiceValue):null);
   const windowWidth=()=>document.documentElement.clientWidth;
   const windowHeight=()=>window.innerHeight;
   const fullMobileStage=page&&windowWidth()<=600;
@@ -345,6 +375,7 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,tr
     }
     if(page){
       const now=performance.now();
+      if(now-lastVoiceSent>1000)sendVoice();
       if(now-lastSent>90&&page.contentWindow){
         lastSent=now;
         page.contentWindow.postMessage({che:'sync',t:state.time,playing:state.playing,rate:state.rate||1},'*');

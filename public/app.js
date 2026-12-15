@@ -1,23 +1,26 @@
-import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=figures-entete';
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=figures-entete';
+import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=voix-figures';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=visite-partagee';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
 import {coursePart,courseFields,practiceFields,resourceKindFields,courseWithEdit,visiblePracticeLoop} from './course-edits.js?v=apply1';
 import {coursesByMonth} from './course-menu.js?v=course-menu1';
 import {audioDownloadList,buildAudioZip,downloadStem} from './audio-zip.js?v=course-zip1';
 import {markColors, practiceRange, trackBarSlots} from './practice.js?v=compact1';
-import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=visite-sous-titres';
+import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=pdf-pavane';
 
 import { mapOrigin } from './map-origin.js?v=rythme';
 import { mountHero } from './hero.js?v=rythme';
-import { hasVisited, resumeVisit, startVisit, finishVisit, startReview, resumeReview, finishReview, visitPhase, visitPoint, tourSubtitle, tourDiagramElapsed, narrate, stopNarration } from './tour.js?v=visite-professeur';
+import { hasVisited, resumeVisit, startVisit, finishVisit, startReview, resumeReview, finishReview, visitPhase, visitPoint, tourSubtitle, tourDiagramElapsed, narrate, stopNarration } from './tour.js?v=visite-partagee';
 
 const $=(selector,root=document)=>root.querySelector(selector);
 const demo=previewMode();
-const visitParam=new URLSearchParams(location.search).get('visite');
+const visitParams=new URLSearchParams(location.search);
+const visitParam=visitParams.get('visite');
+const sharedVisit=visitParam==='partage';
+if(sharedVisit)setLanguage(visitParams.get('lang'));
 const accountApi=demo?new DemoApi():new OnlineApi();
 let teacherReview=visitParam==='prof'&&!demo&&accountApi.identity?.role==='admin';
-const resumeActiveTour=()=>teacherReview?resumeReview():resumeVisit();
-let tour=teacherReview?resumeReview():visitParam==='1'?resumeVisit():null;
+const resumeActiveTour=()=>teacherReview||sharedVisit?resumeReview(sessionStorage,sharedVisit):resumeVisit();
+let tour=teacherReview||sharedVisit||visitParam==='1'?resumeActiveTour():null;
 if(visitParam==='1'&&!tour)history.replaceState(null,'',location.pathname+'?visite=fin');
 if(visitParam==='prof'&&!tour){
   teacherReview=false;
@@ -647,9 +650,9 @@ function closeTour(){
   stopNarration();
   desk.stop();
   desk.dropCache();
-  if(teacherReview)finishReview();
+  if(teacherReview||sharedVisit)finishReview(sessionStorage,sharedVisit);
   else finishVisit(tour);
-  location.replace(location.pathname+(teacherReview?'':'?visite=fin'));
+  location.replace(location.pathname+(teacherReview||sharedVisit?'':'?visite=fin'));
 }
 
 function repeatTourNarration(){
@@ -742,7 +745,7 @@ async function enterTour(){
 
 function tourOffer({review=false}={}){
   if(review&&(demo||!isAdmin()||!acceptableChange()))return;
-  if(!review&&hasVisited()){
+  if(!review&&!sharedVisit&&hasVisited()){
     openModal(t('Visite de cinq minutes'),make('div',{},
       quiet(t('La visite a déjà été utilisée dans ce navigateur.')),
       wrap(button(t('Demander un accès au carnet'),requestAccess,{class:'primary'}))));
@@ -757,9 +760,9 @@ function tourOffer({review=false}={}){
       if(!start.isConnected||!modal.open)return;
       if(review&&(!isAdmin()||demo))return;
       teacherReview=review;
-      tour=review?startReview():await startVisit();
+      tour=review||sharedVisit?startReview(sessionStorage,sharedVisit):await startVisit();
       if(!tour){tourOffer();return;}
-      history.replaceState(null,'',location.pathname+(review?'?visite=prof':'?visite=1'));
+      if(!sharedVisit)history.replaceState(null,'',location.pathname+(review?'?visite=prof':'?visite=1'));
       closeModal();
       desk.stop();
       await enterTour();
@@ -770,7 +773,7 @@ function tourOffer({review=false}={}){
     }
   },{class:'primary'});
   openModal(t(review?'Revoir la visite':'Visite de cinq minutes'),make('div',{},
-    quiet(t(review?'Deux minutes de visite commentée, puis trois minutes pour essayer le lecteur.':
+    quiet(t(review||sharedVisit?'Deux minutes de visite commentée, puis trois minutes pour essayer le lecteur.':
       'Deux minutes de visite commentée, puis trois minutes pour essayer les boutons. Une visite par navigateur.')),
     problem,wrap(start)));
 }
@@ -2497,6 +2500,10 @@ loginForm.addEventListener('submit',async event=>{
   }finally{submit.disabled=false;}
 });
 if(tour)void enterTour().catch(closeTour);
+else if(sharedVisit){
+  render();
+  tourOffer();
+}
 else if(api.identity){
   const view=isAdmin()?readAccessView():null;
   if(view?.courseId)selected=view.courseId;
