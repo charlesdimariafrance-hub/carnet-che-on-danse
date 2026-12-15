@@ -406,6 +406,17 @@ async function fillPdf(item,content,blob,url,open) {
     if(!request.signal.aborted)preview.replaceChildren(quiet(t('Aperçu du PDF indisponible. Ouvre ou télécharge le document.')));
   }
 }
+const labanBranlesPdf={
+  title:'Branles Renaissance - appuis Laban',
+  kind:'pdf',
+  url:new URL('./laban/branles-renaissance-appuis-laban.pdf',import.meta.url).href
+};
+function hasLabanBranles(item){
+  const name=[item.title,state.assets[item.asset]?.name].filter(Boolean).join(' ')
+    .normalize('NFD').replace(/\p{Diacritic}/gu,'');
+  return /\borchesographie\b|\bbran(?:s)?le\s+d['’\s]+avignon(?:e[sz])?\b/i.test(name);
+}
+
 const trackResourceGroups={
   video:{get label(){return t('Vidéos');},get empty(){return t('Aucune vidéo associée à ce morceau.');}},
   image:{get label(){return t('Images');},get empty(){return t('Aucune photo ou image de costume associée à ce morceau.');}},
@@ -1868,6 +1879,7 @@ function renderTrack(key,list,item,index,editing) {
   const tempoEditor=teacher?make('details',{class:'teacher-tempo'},make('summary',{text:t('Corriger le BPM')}),editTempo(u)):null;
   const resourceButtons=make('div',{class:'tools track-resources',role:'group','aria-label':t('Ressources de ')+itemTitle(item)},
     button(t('Carte de France'),()=>place(item,u),{'aria-haspopup':'dialog'}),
+    hasLabanBranles(item)?button('Laban',()=>resourcePopup(labanBranlesPdf),{'aria-haspopup':'dialog'}):null,
     Object.entries(trackResourceGroups)
       .filter(([kind])=>teacher||kind!=='link'||item.resources.some(resource=>resource.kind==='link'))
       .map(([kind,{label}])=>button(label,()=>trackResources(item,kind,u),{'aria-haspopup':'dialog'})));
