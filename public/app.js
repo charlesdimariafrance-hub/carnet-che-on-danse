@@ -1,4 +1,4 @@
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=player-copy1';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=diagram-save1';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
 import {coursePart,courseFields,practiceFields,resourceKindFields,courseWithEdit,visiblePracticeLoop} from './course-edits.js?v=apply1';
 import {coursesByMonth} from './course-menu.js?v=course-menu1';
@@ -179,10 +179,10 @@ async function saveCourse() {
   finally{busy=false;if(buttonNode)buttonNode.disabled=false;}
 }
 
-async function applyCoursePart(track,fields,values) {
+async function applyCoursePart(track,fields,values,report=notify) {
   if(!isAdmin())return false;
   if(busy){
-    notify(t('Attends la fin de l’enregistrement ou de l’import en cours.'));
+    report(t('Attends la fin de l’enregistrement ou de l’import en cours.'));
     return false;
   }
   const local=course(), currentView=track?.entry??local;
@@ -191,7 +191,7 @@ async function applyCoursePart(track,fields,values) {
   if(!coursePart(base,track)){
     if(draft!==local)return false;
     fields.write(currentView,values);
-    notify(t('Modification gardée dans le brouillon. Enregistre le nouveau cours ou morceau.'));
+    report(t('Modification gardée dans le brouillon. Enregistre le nouveau cours ou morceau.'));
     return true;
   }
   const snapshot=JSON.stringify(fields.read(currentView));
@@ -210,10 +210,11 @@ async function applyCoursePart(track,fields,values) {
       if(view&&JSON.stringify(fields.read(view))===snapshot)fields.write(view,normalized);
     }
     if(openDraft)openDraft.revision=saved.revision;
-    notify(t('Modifications enregistrées.'));
+    report(t('Modifications enregistrées.'));
     return true;
   }catch(error){
-    handle(error);
+    if(error?.status===401)handle(error);
+    else report(t(error?.message||'Cette action n’a pas pu aboutir.'));
     return false;
   }finally{busy=false;}
 }
@@ -354,6 +355,9 @@ async function fillResource(item,content) {
     else if(item.kind==='video'){
       const src=videoEmbed(url);
       content.replaceChildren(src?mediaFrame(src,item.title||t('Vidéo')):quiet(t('La vidéo s’ouvre chez son hébergeur.')),open);
+    }else if(item.kind==='diagram'&&blob){
+      const filename=state.assets[item.asset]?.name||'diagramme.json';
+      content.replaceChildren(wrap(make('a',{href:url,download:filename,class:'button',text:t('Télécharger le diagramme JSON')})));
     }else content.replaceChildren(open);
   }catch(error){if(content.isConnected)content.replaceChildren(quiet(t(error.message)));}
 }
@@ -362,23 +366,32 @@ const trackResourceGroups={
   image:{get label(){return t('Images');},get empty(){return t('Aucune photo ou image de costume associée à ce morceau.');}},
   pdf:{get label(){return t('Livres et PDF');},get empty(){return t('Aucun livre ou PDF associé à ce morceau.');}},
   link:{get label(){return t('Liens');},get empty(){return t('Aucun lien associé à ce morceau.');}},
-  diagram:{get label(){return t('Cinétique et Laban');},get empty(){return t('Le lien du diagramme sera ajouté par le professeur.');}}
+  diagram:{get label(){return t('Cinétique et Laban');},get empty(){return t('Aucun diagramme associé à ce morceau.');}}
 };
-function trackResources(item,kind,track) {
+function trackResources(item,kind,track,message='') {
   const group=trackResourceGroups[kind];
   const resources=item.resources.filter(resource=>resource.kind===kind && (resource.url || resource.asset));
   const content=make('div',{class:'resource-popup'});
   openModal(group.label+' · '+itemTitle(item),content);
   if(isAdmin()&&track){
+    const status=make('p',{class:'note',role:'status',text:message,hidden:!message});
+    const report=text=>{status.textContent=text;status.hidden=!text;};
     const pending=structuredClone(resources);
-    const form=resourceEditor(pending,kind);
+    const form=resourceEditor(pending,kind,report);
     const edit=details(t('Modifier les ressources'),form,
       wrap(applyButton(async()=>{
-        const values=checkedResources(form,pending);
-        if(values&&await applyCoursePart(track,resourceKindFields(kind),values)&&content.isConnected)trackResources(item,kind,track);
+        report('');
+        const values=checkedResources(form,pending,report);
+        if(!values)return;
+        if(!values.length&&!resources.length){
+          report(t('Ajoute un lien ou joins un fichier avant d’appliquer.'));
+          return;
+        }
+        if(await applyCoursePart(track,resourceKindFields(kind),values,report)&&content.isConnected)
+          trackResources(item,kind,track,status.textContent);
       })));
     edit.open=!resources.length;
-    content.append(edit);
+    content.append(edit,status);
   }
   if(!resources.length){
     content.append(quiet(group.empty));
@@ -1995,7 +2008,7 @@ function trackEditor(key,list,item,index,setCursor) {
   return [details(t('Réglages du morceau'),main,wrap(saveSettings)),barDetails,
     details(t('Vidéos, costumes, livres et liens'),resourcesWithApply(item,ui)),transition];
 }
-function editAssetField(caption,accept,kind,current,update) {
+function editAssetField(caption,accept,kind,current,update,report=notify) {
   const input=make('input',{type:'file',accept});
   const display=make('span',{class:'note',text:state.assets[current]?.name||t('Aucun fichier')});
   const remove=button(t('Retirer le fichier'),()=>{
@@ -2012,12 +2025,15 @@ function editAssetField(caption,accept,kind,current,update) {
       update(asset.id);
       display.textContent=asset.name;
       remove.hidden=false;
-    }catch(error){handle(error);}
+    }catch(error){
+      if(error?.status===401)handle(error);
+      else report(t(error?.message||'Cette action n’a pas pu aboutir.'));
+    }
     finally{input.value='';input.disabled=false;}
   };
   return make('div',{},label(caption,input),wrap(display,remove));
 }
-function resourceEditor(list,fixedKind=null) {
+function resourceEditor(list,fixedKind=null,report=notify) {
   const box=make('div');
   const renderRows=()=>{
     box.replaceChildren(...list.map((r,index)=>{
@@ -2027,12 +2043,16 @@ function resourceEditor(list,fixedKind=null) {
         r.asset='';
         renderRows();
       }},Object.entries(kinds).map(([key,text])=>make('option',{value:key,text,selected:r.kind===key}))));
-      const setFile=r.kind==='image'||r.kind==='pdf';
+      const files={
+        pdf:['Joindre un PDF','.pdf'],
+        image:['Joindre une image','image/png,image/jpeg,image/webp,image/gif'],
+        diagram:['Joindre un diagramme JSON','.json,application/json']
+      };
+      const fileSpec=files[r.kind];
       return make('div',{class:'resource-row'},
         make('div',{class:'field-grid'},type,inlineTitle,
-          textField(t('Lien HTTP ou HTTPS'),r.url,value=>r.url=value,{type:'url',placeholder:'https://',maxLength:2000}),
-          setFile?editAssetField(r.kind==='pdf'?t('Joindre un PDF'):t('Joindre une image'),r.kind==='pdf'?'.pdf':'image/png,image/jpeg,image/webp,image/gif',
-            r.kind,r.asset,v=>r.asset=v):null),
+          textField(t('Lien HTTP ou HTTPS'),r.url,value=>r.url=value,{type:'url',placeholder:'https://',maxLength:r.kind==='diagram'?16000:2000}),
+          fileSpec?editAssetField(t(fileSpec[0]),fileSpec[1],r.kind,r.asset,v=>r.asset=v,report):null),
         wrap((r.url||r.asset)?button(t('Voir la ressource'),()=>resourcePopup(r)):null,
           button(t('Retirer la ressource'),()=>{list.splice(index,1);renderRows();})));
     }),make('p',{},button(t('Ajouter une ressource'),()=>{
@@ -2043,13 +2063,17 @@ function resourceEditor(list,fixedKind=null) {
   box.refresh=renderRows;
   return box;
 }
-function checkedResources(box,list) {
+function checkedResources(box,list,report=notify) {
   if(box.querySelector('input[type=file]:disabled')){
-    notify(t('Attends la fin de l’envoi du fichier.'));
+    report(t('Attends la fin de l’envoi du fichier.'));
     return null;
   }
   if(list.some(r=>r.url.trim()&&!safeLink(r.url.trim()))){
-    notify(t('Vérifie les liens HTTP ou HTTPS.'));
+    report(t('Vérifie les liens HTTP ou HTTPS.'));
+    return null;
+  }
+  if(list.some(r=>r.title?.trim()&&!r.url.trim()&&!r.asset)){
+    report(t('Ajoute un lien ou joins un fichier à chaque ressource titrée.'));
     return null;
   }
   return list.map(r=>({...r,url:r.url.trim()})).filter(r=>r.url||r.asset);
