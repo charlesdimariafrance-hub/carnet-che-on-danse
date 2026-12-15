@@ -3,6 +3,16 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "engines": {"node": ">=22"},
-  "scripts": {"start": "node server.mjs", "test": "node --test", "demo": "node server.mjs --demo"}
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test",
+    "demo": "node server.mjs --demo",
+    "postinstall": "node scripts/stage-pdf-viewer.mjs"
+  },
+  "dependencies": {
+    "pdfjs-dist": "6.5.438"
+  }
 }

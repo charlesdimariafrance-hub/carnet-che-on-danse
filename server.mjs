@@ -9,6 +9,9 @@ import {openStore, assets, assetPattern, idPattern, detectMime, normalizeCourse,
 
 const publicDirectory = fileURLToPath(new URL('./public/', import.meta.url));
 const staticMime = {'.mp4':'video/mp4','.mp3':'audio/mpeg','.webp':'image/webp','.woff2':'font/woff2','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8'};
+const pdfAssetPath=/^\/pdfjs\/(?:(?:cmaps|iccs|standard_fonts|wasm)\/)?[\w.-]+$/;
+const pdfAssetMime={'.mjs':'text/javascript; charset=utf-8','.wasm':'application/wasm','.bcmap':'application/octet-stream',
+  '.icc':'application/octet-stream','.pfb':'application/octet-stream','.ttf':'font/ttf'};
 const digest = value => createHash('sha256').update(value).digest();
 const equal = (a,b) => a.length === b.length && timingSafeEqual(a,b);
 
@@ -78,9 +81,10 @@ export async function createApp(options) {
       const path = new URL(req.url,'http://local').pathname;
       const method = req.method;
       if (!path.startsWith('/api/')) {
-        if (!['GET','HEAD'].includes(method) || !/^\/(?:(?:accueil|visite(?:\/audio)?)\/)?(?:[\w.-]+)?$/.test(path)) return send(404,{error:'Page introuvable.'});
+        const pdfAsset=pdfAssetPath.test(path);
+        if (!['GET','HEAD'].includes(method) || !(pdfAsset || /^\/(?:(?:accueil|visite(?:\/audio)?)\/)?(?:[\w.-]+)?$/.test(path))) return send(404,{error:'Page introuvable.'});
         const file = join(publicDirectory,path === '/' ? 'index.html' : path.slice(1));
-        const mime = staticMime[extname(file)];
+        const mime = (pdfAsset?pdfAssetMime:staticMime)[extname(file)];
         if (!mime) return send(404,{error:'Page introuvable.'});
         const fileInfo = await stat(file).catch(() => null);
         if (!fileInfo?.isFile()) return send(404,{error:'Page introuvable.'});

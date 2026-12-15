@@ -4,3 +4,4 @@
 /data/
 /.demo-data/
 node_modules/
+/public/pdfjs/

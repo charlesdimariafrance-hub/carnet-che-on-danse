@@ -1,5 +1,5 @@
 import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=3';
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=visite-voix';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=pdf1';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
 import {coursePart,courseFields,practiceFields,resourceKindFields,courseWithEdit,visiblePracticeLoop} from './course-edits.js?v=apply1';
 import {coursesByMonth} from './course-menu.js?v=course-menu1';
@@ -31,6 +31,7 @@ let cleanupMap=null, stopCourseBackdrop=null, courseZipRequest=null, subscriptio
 let courseTracks=new Map(), lastPlayback;
 let stopSlideshow=null;
 let openedSlide=null, modalURLs=new Set(), pageURLs=new Set(), paintFrame=0;
+let pdfPreviewRequest=null;
 let controls=new Map(), statusFields=new Map();
 let kineticSession=null;
 const cursors=new Map(), waveforms=new Map(), analysis=new Map(), practiceOptions=new Map(), playbackOptions={
@@ -239,13 +240,18 @@ function clearMap() {
   cleanupMap?.();
   cleanupMap=null;
 }
+function clearModalFiles() {
+  pdfPreviewRequest?.abort();
+  pdfPreviewRequest=null;
+  clearURLs(modalURLs);
+}
 function openModal(heading,content) {
   writeAccessView(null);
   stopSlideshow?.();
   stopSlideshow=null;
   clearMap();
   openedSlide=null;
-  clearURLs(modalURLs);
+  clearModalFiles();
   $('#modal-title').textContent=heading;
   modalBody.replaceChildren(content);
   if(!modal.open)modal.showModal();
@@ -259,7 +265,7 @@ modal.addEventListener('close',()=>{
   clearMap();
   openedSlide=null;
   modalBody.replaceChildren();
-  clearURLs(modalURLs);
+  clearModalFiles();
   if(document.fullscreenElement===modal)document.exitFullscreen?.().catch(()=>{});
 });
 
@@ -358,7 +364,7 @@ async function fillResource(item,content) {
     if(!url)throw new Error(t('Ce lien est indisponible.'));
     const open=wrap(link(item.kind==='pdf'?t('Ouvrir le PDF en plein écran'):t('Ouvrir dans un nouvel onglet'),url));
     if(item.kind==='image')content.replaceChildren(make('img',{src:url,alt:item.title||t('Image du cours')}),open);
-    else if(item.kind==='pdf')content.replaceChildren(mediaFrame(url,item.title||'PDF'),open);
+    else if(item.kind==='pdf')await fillPdf(item,content,blob,url,open);
     else if(item.kind==='video'){
       const src=videoEmbed(url);
       content.replaceChildren(src?mediaFrame(src,item.title||t('Vidéo')):quiet(t('La vidéo s’ouvre chez son hébergeur.')),open);
@@ -370,6 +376,25 @@ async function fillResource(item,content) {
         make('a',{href:url,download:filename,class:'button',text:t('Télécharger le diagramme JSON')})));
     }else content.replaceChildren(open);
   }catch(error){if(content.isConnected)content.replaceChildren(quiet(t(error.message)));}
+}
+async function fillPdf(item,content,blob,url,open) {
+  const request=new AbortController();
+  pdfPreviewRequest=request;
+  if(blob){
+    const name=state.assets[item.asset]?.name||item.title||'Document';
+    open.append(make('a',{href:url,download:/\.pdf$/i.test(name)?name:name+'.pdf',
+      class:'button',text:t('Télécharger le PDF')}));
+  }
+  const preview=make('div',{class:'pdf-preview'},quiet(t('Ouverture…')));
+  content.replaceChildren(preview,open);
+  try{
+    const {showPdfPreview}=await import('./pdf-preview.js?v=pdf1');
+    if(request.signal.aborted)return;
+    const source=blob?{data:new Uint8Array(await blob.arrayBuffer())}:{url};
+    await showPdfPreview(preview,source,{make,button,t,signal:request.signal,title:item.title||'PDF'});
+  }catch{
+    if(!request.signal.aborted)preview.replaceChildren(quiet(t('Aperçu du PDF indisponible. Ouvre ou télécharge le document.')));
+  }
 }
 const trackResourceGroups={
   video:{get label(){return t('Vidéos');},get empty(){return t('Aucune vidéo associée à ce morceau.');}},
@@ -413,7 +438,7 @@ function trackResources(item,kind,track,message='') {
   const buttons=resources.map((resource,index)=>button(resource.title||kinds[kind]+' '+(index+1),
     ()=>show(resource,index),{'aria-pressed':'false'}));
   function show(resource,index) {
-    clearURLs(modalURLs);
+    clearModalFiles();
     buttons.forEach((control,i)=>control.setAttribute('aria-pressed',String(i===index)));
     // Replace the preview node so earlier downloads can't display after switching.
     const panel=make('div');
@@ -517,7 +542,7 @@ function lessonSlides(c) {
     if(target>=0&&target<slides.length){index=target;draw();}
   }
   function draw() {
-    clearURLs(modalURLs);
+    clearModalFiles();
     const s=slides[index],name=s.title||t('Cours en ligne');
     const video=safeLink(s.video),url=safeLink(s.link);
     const image=!video&&s.image?make('img',{hidden:true,alt:s.title||t('Illustration du cours')}):null;
