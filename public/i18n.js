@@ -89,6 +89,8 @@ const messages = {
   "Ce fichier ne contient pas de diagramme compatible.": ["Este archivo no contiene un diagrama compatible.", "This file does not contain a compatible diagram."],
   "Le diagramme n’a pas pu être chargé.": ["No se pudo cargar el diagrama.", "The diagram could not be loaded."],
   "Pas et figures": ["Pasos y figuras", "Steps and figures"],
+  "Partie chantée": ["Parte cantada", "Sung part"],
+  "Partie instrumentale": ["Parte instrumental", "Instrumental part"],
   "Opacité du diagramme": ["Opacidad del diagrama", "Diagram opacity"],
   "Déplacer le diagramme": ["Mover el diagrama", "Move the diagram"],
   "Redimensionner le diagramme": ["Cambiar el tamaño del diagrama", "Resize the diagram"],

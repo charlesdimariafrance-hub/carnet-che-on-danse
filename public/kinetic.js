@@ -1,5 +1,37 @@
 const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
 const finite=(value,fallback)=>Number.isFinite(value)?value:fallback;
+// Public read endpoint used by the Atelier. No team code or media requests.
+const atelierProject='https://bizuvwzgtmoosadxouqk.supabase.co/rest/v1/rpc/armoire_danza';
+const atelierPublicKey='sb_publishable_jksOvhfLGclbESfh1GSmLg_SupXXqXH';
+const beatsPerMeasure={'2/4':2,'3/4':3,'4/4':4,'6/8':2,'9/8':3,'12/8':4};
+
+async function loadAtelierFigures(page,t,signal) {
+  const params=new URL(page).searchParams;
+  const id=(params.get('d')||params.get('lecteur')||'').replace(/^c:/,'');
+  if(!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id))return [];
+  const response=await fetch(atelierProject,{
+    method:'POST',signal,credentials:'omit',
+    headers:{'Content-Type':'application/json',apikey:atelierPublicKey},
+    body:JSON.stringify({p_id:id,p_codigo:null}),
+  });
+  if(!response.ok)throw new Error('Atelier figures unavailable');
+  const {proyecto:project}=await response.json();
+  const entries=project?.list;
+  const figure=Array.isArray(entries)
+    ? entries[clamp(project.cur|0,0,entries.length-1)]?.fig
+    : project;
+  if(!figure)return [];
+  const secondsPerMeasure=(beatsPerMeasure[figure.meter]||2)*60/(Number(figure.bpm)||120);
+  const marks=Array.isArray(figure.marks)?figure.marks:[];
+  const parts=Array.isArray(figure.parts)?figure.parts:[];
+  return [
+    ...parts.filter(Boolean).map(part=>({
+      t:Number(part.t)*secondsPerMeasure,section:true,
+      name:t(part.k==='c'?'Partie chantée':'Partie instrumentale')+' '+Math.max(1,part.n|0),
+    })),
+    ...marks.filter(Boolean).map(mark=>({t:Number(mark.t)*secondsPerMeasure,name:mark.name})),
+  ];
+}
 
 /* page de lecture de l'Atelier (Che, on danse !) : la vraie danse, pilotée par le Player */
 export function isDancePage(url) {
@@ -161,12 +193,11 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,on
   const close=button('×',()=>destroy(true),{'aria-label':t('Fermer le diagramme'),class:'kinetic-close'});
   const stage=make('div',{class:'kinetic-stage'});
   const canvas=make('canvas',{'aria-hidden':'true'});
-  let page=null, pageOrigin;
+  let page=null;
+  const figureRequest=new AbortController();
   if(diagram.page){
     const src=new URL(diagram.page);
     src.searchParams.set('integre','1');
-    src.searchParams.set('v','figures1');
-    pageOrigin=src.origin;
     page=make('iframe',{src:src.href,title:t('Diagramme cinétique synchronisé'),allow:'autoplay',class:'kinetic-page'});
   }
   const list=make('ol',{class:'kinetic-figures'});
@@ -184,6 +215,9 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,on
   }
   setFigures(diagram.figures);
   stage.append(page??canvas,drawer);
+  if(diagram.page)void loadAtelierFigures(diagram.page,t,figureRequest.signal).then(items=>{
+    if(!figureRequest.signal.aborted)setFigures(items);
+  }).catch(()=>{});
   const play=button(t('Lire'),()=>transport.toggle(),{class:'primary'});
   const elapsed=make('output',{class:'kinetic-time'});
   let saved=75;try{saved=Number(localStorage.getItem('che.kinetic.opacity'))||75;}catch{}
@@ -234,12 +268,7 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,on
   panel.addEventListener('wheel',wheel,{passive:false});
   /* les boutons de la danse (Lire, Pause, Revenir au début, barre, figures) commandent le Player */
   const command=event=>{
-    if(!page||event.source!==page.contentWindow)return;
-    if(event.data?.che==='figures'&&event.origin===pageOrigin&&Array.isArray(event.data.figures)){
-      setFigures(event.data.figures.slice(0,1000));
-      return;
-    }
-    if(event.data?.che!=='cmd')return;
+    if(!page||event.source!==page.contentWindow||event.data?.che!=='cmd')return;
     const {action,t:time}=event.data;
     if(action==='toggle')transport.toggle();
     else if(action==='restart'){transport.seek(0);if(transport.state()?.playing)transport.toggle();}
@@ -260,6 +289,7 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,on
   let frame=0,lastTime=-1,lastWidth=0,lastHeight=0,lastSent=0;
   const resizeWindow=()=>layout(geometry);
   function destroy(restoreFocus=false){
+    figureRequest.abort();
     cancelAnimationFrame(frame);
     window.removeEventListener('resize',resizeWindow);
     window.removeEventListener('message',command);
