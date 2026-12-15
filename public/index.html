@@ -10,10 +10,10 @@
 <title>Player</title>
 <link rel="preload" href="cormorant.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="leaflet.css">
-<link rel="stylesheet" href="styles.css?v=figures1">
+<link rel="stylesheet" href="styles.css?v=visite-sous-titres">
 <script src="config.js"></script>
 <script src="leaflet.js"></script>
-<script type="module" src="app.js?v=figures2"></script>
+<script type="module" src="app.js?v=visite-sous-titres"></script>
 </head>
 <body class="signed-out">
 <header class="site-header">
@@ -100,14 +100,11 @@
 </dialog>
 <section id="tour-panel" aria-label="Visita guiada" data-i18n-label="Visite guidée" hidden>
   <div class="tour-panel-inner">
-    <div class="tour-panel-copy" role="status">
-      <h2 id="tour-step"></h2>
-      <p id="tour-description"></p>
-    </div>
+    <p id="tour-description" class="tour-panel-copy"></p>
     <div class="tour-panel-controls">
       <span id="tour-clock" aria-live="off"></span>
-      <button type="button" aria-pressed="false" id="tour-voice" data-i18n="Couper la narration">Silenciar narración</button>
-      <button type="button" id="tour-exit" data-i18n="Quitter la visite">Salir de la visita</button>
+      <button type="button" aria-pressed="false" id="tour-voice" data-i18n="Voix" data-i18n-label="Couper la narration">Voz</button>
+      <button type="button" id="tour-exit" data-i18n="Quitter" data-i18n-label="Quitter la visite">Salir</button>
     </div>
   </div>
 </section>

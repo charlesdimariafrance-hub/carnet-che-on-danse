@@ -1,10 +1,23 @@
 import { narrationCues, pointerCues } from './tour-cues.js?v=visite-voix';
+import { subtitles } from './tour-subtitles.js?v=1';
 
 const recordKey='che.carnet.visit';
 const sessionKey='che.carnet.visit.session';
 const minute=60_000;
 export const visitDuration=5*minute;
 export const guidedDuration=2*minute;
+const diagramCue={fr:84774,es:86907,en:86531};
+
+export function tourDiagramElapsed(elapsed,language) {
+  return elapsed-(diagramCue[language]??diagramCue.es);
+}
+
+export function tourSubtitle(elapsed,language) {
+  const clock=recordingLanguage===language&&recording&&!recording.paused&&!recording.ended&&recording.readyState>=2
+    ? recording.currentTime*1000 : elapsed;
+  const [,,caption]= (subtitles[language]??subtitles.es).find(([start,end])=>clock>=start&&clock<end)??[];
+  return caption??'';
+}
 
 export function visitPhase(startedAt,now=Date.now(),language='es'){
   const elapsed=Math.max(0,now-startedAt);

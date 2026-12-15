@@ -5,11 +5,11 @@ import {coursePart,courseFields,practiceFields,resourceKindFields,courseWithEdit
 import {coursesByMonth} from './course-menu.js?v=course-menu1';
 import {audioDownloadList,buildAudioZip,downloadStem} from './audio-zip.js?v=course-zip1';
 import {markColors, practiceRange, trackBarSlots} from './practice.js?v=compact1';
-import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=subscription1';
+import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=visite-sous-titres';
 
 import { mapOrigin } from './map-origin.js?v=rythme';
 import { mountHero } from './hero.js?v=rythme';
-import { hasVisited, resumeVisit, startVisit, finishVisit, visitPhase, visitPoint, narrate, stopNarration } from './tour.js?v=visite-voix';
+import { hasVisited, resumeVisit, startVisit, finishVisit, visitPhase, visitPoint, tourSubtitle, tourDiagramElapsed, narrate, stopNarration } from './tour.js?v=visite-sous-titres';
 
 const $=(selector,root=document)=>root.querySelector(selector);
 const demo=previewMode();
@@ -20,7 +20,7 @@ let api=tour?tourApi():demo?new DemoApi():new OnlineApi();
 let tourStage=-1,tourTimer,tourMuted=false;
 const tourPanel=$('#tour-panel');
 const tourGroups=$('#tour-groups');
-let tourTarget,tourPointer;
+let tourTarget,tourPointer,tourDiagram,tourClient;
 const modal=$('#modal'), modalBody=$('#modal-body');
 const labels={get students(){return t('Lecteur des élèves');},get show(){return t('Lecteur de représentation');}};
 const kinds={get video(){return t('Vidéo');},get image(){return t('Image ou costume');},get pdf(){return t('PDF ou livre');},get link(){return t('Lien');},get diagram(){return t('Diagramme cinétique');}};
@@ -600,18 +600,6 @@ const accessGroups={
   lycee:'Danses françaises au Lycée'
 };
 
-const tourScenes=[
-  ['Accueil','Bienvenue dans le carnet de danse ! Sur cette page, les élèves entrent avec leur code personnel ou demandent un accès. Le menu permet de choisir l’espagnol, le français ou l’anglais.'],
-  ['Les groupes de cours','Le Carnet se divise en quatre groupes : les danses du brunch, les danses de la Renaissance et du Moyen Âge, les danses historiques et les danses françaises au Lycée.'],
-  ['Les codes d’accès','Un code peut ouvrir un cours, plusieurs groupes ou tout le Carnet. Pour demander un code, choisis ton groupe et contacte Charles sur WhatsApp. Le professeur confirme le paiement et envoie le code.'],
-  ['La fiche d’un cours','Chaque cours rassemble les danses travaillées. La liste des danses permet de retrouver le morceau correspondant dans le lecteur. Tu peux passer d’un cours à l’autre depuis la liste.'],
-  ['Le lecteur des élèves','Le lecteur des élèves permet d’écouter un morceau ou d’enchaîner le programme du cours. La barre sonore sert à se déplacer dans le morceau. Le décompte de cinq secondes est facultatif.'],
-  ['Les repères, la carte et les ressources','Les repères permettent de répéter un passage en boucle. Pour les danses de la Renaissance, tu peux écouter l’air, regarder la danse et lire le passage d’Arbeau. Le diagramme synchronisé suit la musique quand il est associé au morceau.'],
-  ['Les notes et les cours en ligne','Voici le bouton Infos sur les cours en ligne. Il ouvre la vidéo de présentation des séances sur Zoom. Sous la vidéo, le lien de réservation mène à la page des cours et le bouton WhatsApp permet de joindre Charles.'],
-  ['Le lecteur de représentation','Le lecteur de représentation sert à préparer l’ordre et les raccords entre les morceaux. Dans un instant, tu pourras essayer les commandes et changer de groupe pendant trois minutes.'],
-  ['À toi d’essayer','Tu peux maintenant choisir un groupe, lancer une piste, ouvrir la carte ou essayer une boucle. Tu as trois minutes.']
-];
-
 function renderTourGroups(){
   tourGroups.hidden=!tour || (tourStage!==1&&tourStage!==2);
   if(tourGroups.hidden)return;
@@ -626,7 +614,7 @@ const tourSelectors={
   class:'.course-itinerary',menu:'#course-picker',
   player:'#workspace .player-toolbar',marks:'#workspace .practice-marks',
   speed:'#workspace .practice-sliders input',map:'#workspace .track-resources button',
-  resources:'#workspace .track-resources',online:'.zoom-trigger',show:'#tour-show .player-toolbar',
+  resources:'#workspace .track-resources',diagram:'#tour-diagram',online:'.zoom-trigger',show:'#tour-show .player-toolbar',
   explore:'#workspace .player',
 };
 
@@ -666,31 +654,63 @@ function repeatTourNarration(){
   if(!narrate(currentLanguage(),Math.max(0,Date.now()-tour.startedAt),unavailable))unavailable();
 }
 
+function renderTourDiagram(record) {
+  const track=record.players.students.find(item=>/pavane/i.test(itemTitle(item))&&
+    item.resources.some(resource=>resource.kind==='diagram'));
+  if(tourStage!==5||!track)return null;
+  const source=track.resources.find(resource=>resource.kind==='diagram');
+  const url=new URL(source.url);
+  url.searchParams.set('integre','1');
+  url.searchParams.set('lang',currentLanguage());
+  const duration=trackDuration(track)||220;
+  const frame=make('iframe',{src:url.href,title:t('Diagramme cinétique synchronisé'),tabIndex:-1});
+  const position=make('progress',{max:duration,value:0,'aria-label':itemTitle(track)});
+  const elapsed=make('output');
+  const section=make('section',{id:'tour-diagram',class:'paper',hidden:true},
+    title(itemTitle(track)),frame,make('div',{class:'tour-diagram-transport'},position,elapsed));
+  tourDiagram={section,frame,position,elapsed,duration,origin:url.origin};
+  return section;
+}
+
 function updateTour(){
   if(!tour)return;
   if(!resumeVisit()){closeTour();return;}
-  const now=Date.now(), language=currentLanguage();
+  const now=Date.now(), language=currentLanguage(), elapsed=now-tour.startedAt;
   const phase=visitPhase(tour.startedAt,now,language);
   const secondsLeft=Math.ceil(phase.remaining/1000);
   $('#tour-clock').textContent=String(Math.floor(secondsLeft/60))+':'+String(secondsLeft%60).padStart(2,'0');
   if(phase.stage!==tourStage){
     tourStage=phase.stage;
-    const [heading,description]=tourScenes[tourStage];
-    $('#tour-step').textContent=t(heading);
-    $('#tour-description').textContent=t(description);
-    if(tourStage===3)selected='tour-brunch';
+    if(tourStage===3)selected=(state.courses.find(c=>c.id==='tour-brunch'&&c.players.students.length)
+      ??state.courses.find(c=>c.players.students.length))?.id;
     if(tourStage===5||tourStage===8)selected='tour-renaissance';
+    tourPanel.classList.toggle('tour-interactive',phase.interactive);
+    $('#tour-voice').hidden=phase.interactive||!window.Audio;
     render();
     if(phase.interactive)stopNarration();else repeatTourNarration();
   }
+  const caption=phase.interactive?t('À toi d’essayer'):tourSubtitle(elapsed,language);
+  const description=$('#tour-description');
+  if(description.textContent!==caption)description.textContent=caption;
   if(phase.interactive&&tourPointer.hidden)return;
-  pointTourAt(visitPoint(tourStage,now-tour.startedAt,language));
+  const diagramElapsed=tourDiagramElapsed(elapsed,language);
+  if(tourStage===5&&tourDiagram&&diagramElapsed>=0){
+    const {section,frame,position,elapsed:label,duration,origin}=tourDiagram;
+    section.hidden=false;
+    const time=Math.min(74+diagramElapsed/1000,duration);
+    position.value=time;
+    label.textContent=clock(time)+' / '+clock(duration);
+    frame.contentWindow?.postMessage({che:'sync',t:time,playing:true,rate:1},origin);
+    pointTourAt('diagram');
+    return;
+  }
+  pointTourAt(visitPoint(tourStage,elapsed,language));
   if(phase.interactive)tourTarget?.classList.remove('tour-pointed');
 }
 
 async function enterTour(){
   if(!tour)return;
-  api=tourApi();
+  api=tourClient??tourApi();
   tourPanel.hidden=false;
   tourPointer=make('span',{class:'tour-pointer','aria-hidden':'true',hidden:true});
   document.body.append(tourPointer);
@@ -716,6 +736,8 @@ function tourOffer(){
   const start=button(t('Commencer la visite'),async()=>{
     start.disabled=true;
     try{
+      tourClient=tourApi();
+      await tourClient.state();
       tour=await startVisit();
       if(!tour){tourOffer();return;}
       history.replaceState(null,'',location.pathname+'?visite=1');
@@ -1146,6 +1168,7 @@ function subscriptionNotice(classId) {
 
 function render() {
   closeKineticDiagram();
+  tourDiagram=null;
   courseZipRequest?.abort();
   courseZipRequest=null;
   window.clearInterval(subscriptionTimer);
@@ -1248,7 +1271,7 @@ function renderCourse(c) {
     make('div',{},make('div',{class:'kicker',text:formatDate(c.date)}),title(c.title,'h1'),
       wrap(button(t('Infos sur les cours en ligne'),showZoomReel,{class:'primary zoom-trigger'}),isAdmin()?button(t('Modifier le cours'),startEdit,{class:'primary'}):null)),flyer),itinerary),
     make('button',{type:'button',class:'gate-motion',hidden:true,'aria-label':t('Mettre le fond animé en pause')}));
-  return [header,renderPlayer('students',c.players.students,false,c.id),renderResources(c.resources),
+  return [header,tour?renderTourDiagram(c):null,renderPlayer('students',c.players.students,false,c.id),renderResources(c.resources),
     c.note?make('section',{class:'paper section-gap',...(tour?{id:'tour-course-notes'}:{})},title(t('Notes du cours')),make('p',{class:'session-note',text:c.note})):null,
     tour?make('div',{id:'tour-show'},renderPlayer('show',c.players.show)):renderComments(c),
     tour?null:renderPlayer('show',c.players.show),renderMusicDownload(c)];
@@ -2398,14 +2421,8 @@ languageSelect.addEventListener('change',()=>{
   if(tour){
     api=tourApi();
     void refresh().then(()=>{
-      const previous=tourStage;
+      repeatTourNarration();
       updateTour();
-      if(previous===tourStage){
-        const [heading,description]=tourScenes[tourStage];
-        $('#tour-step').textContent=t(heading);
-        $('#tour-description').textContent=t(description);
-        repeatTourNarration();
-      }
     });
   }else render();
 });

@@ -107,6 +107,8 @@ const messages = {
   "Visite guidée": ["Visita guiada", "Guided tour"],
   "Couper la narration": ["Silenciar narración", "Mute narration"],
   "Quitter la visite": ["Salir de la visita", "Leave the tour"],
+  "Voix": ["Voz", "Voice"],
+  "Quitter": ["Salir", "Exit"],
   "Commencer la visite": ["Empezar la visita", "Start the tour"],
   "La visite a déjà été utilisée dans ce navigateur.": ["La visita ya se usó en este navegador.", "The tour has already been used in this browser."],
   "Deux minutes de visite commentée, puis trois minutes pour essayer les boutons. Une visite par navigateur.": ["Dos minutos de visita narrada y tres minutos para probar los botones. Una visita por navegador.", "Two minutes of narration, then three minutes to try the controls. One tour per browser."],

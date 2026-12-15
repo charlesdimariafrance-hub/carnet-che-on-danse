@@ -665,7 +665,7 @@ dialog .slide-with-media { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2f
 .access-choices legend { padding-inline: .3rem; font-weight: 650; }
 #modal-body form > .tools { margin-block: .85rem; }
 
-.tour-active main { padding-bottom: 12rem; }
+.tour-active main { padding-bottom: 8rem; }
 #tour-groups { margin-block: 1rem; scroll-margin-top: 5rem; }
 .tour-drawers {
   display: grid;
@@ -686,7 +686,7 @@ dialog .slide-with-media { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2f
   position: fixed;
   z-index: 20;
   inset: auto 0 0;
-  padding: .9rem max(1rem,env(safe-area-inset-right)) max(1rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left));
+  padding: .4rem max(.65rem,env(safe-area-inset-right)) max(.4rem,env(safe-area-inset-bottom)) max(.65rem,env(safe-area-inset-left));
   color: var(--paper);
   background: var(--ink);
   border-top: 1px solid var(--sky);
@@ -696,17 +696,30 @@ dialog .slide-with-media { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2f
   flex-wrap: wrap;
   max-width: 76rem;
   margin: 0 auto;
-  align-items: start;
+  align-items: center;
   justify-content: space-between;
-  gap: .6rem 1rem;
+  gap: .25rem .85rem;
 }
-.tour-panel-copy { flex: 1 1 30rem; }
-.tour-panel-copy h2 { font-size: clamp(1.2rem,3vw,1.55rem); }
-.tour-panel-copy p { margin: .25rem 0 0; line-height: 1.4; }
-.tour-panel-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; }
-.tour-panel-controls button { color: white; background: transparent; border-color: var(--sky); }
+.tour-panel-copy { flex: 1 1 28rem; margin:0; min-height:1.25em; font-size:1rem; line-height:1.25; }
+.tour-interactive .tour-panel-copy { flex: 1 1 auto; }
+.tour-panel-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; margin-inline-start:auto; }
+.tour-panel-controls button {
+  min-height:2.2rem; padding:.2rem .55rem; font-size:.875rem;
+  color:white; background:transparent; border-color:var(--sky);
+}
 .tour-panel-controls button[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
-#tour-clock { font-variant-numeric: tabular-nums; font-weight: 700; margin-inline-end: .3rem; }
+#tour-clock { font-size:1.25rem; font-variant-numeric:tabular-nums; font-weight:700; margin-inline-end:.3rem; }
+#tour-diagram { margin-block:.8rem; padding:.6rem; }
+#tour-diagram h2 { font-size:1.2rem; margin:0 0 .35rem; }
+#tour-diagram iframe {
+  display:block; width:100%; height:min(48dvh,19rem); border:1px solid var(--line);
+  border-radius:var(--radius); background:var(--paper);
+}
+.tour-diagram-transport {
+  display:flex; align-items:center; gap:.5rem; margin-top:.4rem;
+  font-variant-numeric:tabular-nums;
+}
+.tour-diagram-transport progress { flex:1; min-width:0; accent-color:var(--wine); }
 .tour-pointed {outline:2px solid var(--sky);outline-offset:3px}
 .tour-pointer {
   position:fixed;

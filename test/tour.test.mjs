@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { visitPhase, startVisit, resumeVisit, finishVisit, hasVisited } from '../public/tour.js';
+import { visitPhase, startVisit, resumeVisit, finishVisit, hasVisited, tourSubtitle, tourDiagramElapsed } from '../public/tour.js';
 import { tourApi } from '../public/access.js';
 
 function storage(){
@@ -36,19 +36,40 @@ test('a browser can claim the tour once and the same tab can resume it',async()=
   assert.ok(await startVisit(storage(),storage(),locks));
 });
 
-test('the four tour groups have sample classes and no live media',async()=>{
+test('the tour samples use real tracks, with the Pavane paired with its diagram',async context=>{
   globalThis.window={};
+  const audio=new Blob(['music'],{type:'audio/mpeg'});
+  const track={id:'pavane',asset:'pavane-mp3',title:'Pavane — Belle qui tient ma vie',resources:[]};
+  const manifest={assets:{'pavane-mp3':{id:'pavane-mp3',name:'Pavane.mp3'}},accessToken:'local-test-token',
+    themes:{renaissance:{students:[track],show:[]}}};
+  context.mock.method(globalThis,'fetch',async(url,options)=>{
+    if(url==='/api/tour')return Response.json(manifest);
+    assert.equal(url,'/api/tour/media/pavane-mp3');
+    assert.equal(options.headers.Authorization,'Bearer local-test-token');
+    return new Response(audio);
+  });
   try{
     const api=tourApi();
     const state=await api.state();
     assert.equal(api.identity.role,'student');
     assert.deepEqual(state.courses.flatMap(course=>course.groups),['brunch','renaissance','historical','lycee']);
-    const samples=state.courses.find(course=>course.groups[0]==='renaissance').players.students;
-    assert.deepEqual(samples.map(track=>track.title),['Branle d’Écosse','Tourdion','Branle de la Montarde']);
-    assert.ok(samples.every(track=>track.resources.some(r=>r.kind==='video')&&track.resources.some(r=>r.kind==='pdf')));
-    assert.ok(state.courses.every(course=>course.players.show.length===2));
-    assert.equal((await api.asset('exercice-1')).type,'audio/wav');
-    await assert.rejects(api.asset('real-course-media'));
+    const renaissance=state.courses.find(course=>course.groups[0]==='renaissance');
+    assert.equal(renaissance.players.students[0].asset,track.asset);
+    assert.equal(renaissance.players.students[0].resources[0].kind,'diagram');
+    assert.equal(renaissance.players.show[0].asset,track.asset);
+    assert.equal((await api.asset(track.asset)).type,'audio/mpeg');
+    await assert.rejects(api.asset('unknown-media'));
     assert.equal(api.comment,undefined);
   }finally{delete globalThis.window;}
+});
+
+test('each language shows the spoken caption during the diagram demonstration',()=>{
+  const phrases={fr:'diagramme synchronisé',es:'diagrama sincronizado',en:'synchronized diagram'};
+  for(const [language,phrase] of Object.entries(phrases)){
+    const instant=language==='es'?92500:88000;
+    assert.equal(visitPhase(0,instant,language).stage,5);
+    assert.ok(tourDiagramElapsed(instant,language)>=0);
+    assert.ok(tourSubtitle(instant,language).includes(phrase));
+    assert.equal(tourSubtitle(120000,language),'');
+  }
 });

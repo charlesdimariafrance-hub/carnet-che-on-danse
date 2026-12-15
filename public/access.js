@@ -117,55 +117,59 @@ function demoSeed() {
   return state;
 }
 
+const atelierPavane={
+  page:'https://atelier-choregraphie.vercel.app/danse.html?d=0a219cbf-209e-4830-8a88-cb23e71a4d07',
+  audio:'https://atelier-choregraphie.vercel.app/sons/pavane-musique.mp3',
+  title:'Pavane — Belle qui tient ma vie',
+};
+
 export function tourApi(){
-  const data=demoSeed();
-  const examples=[
-    ['brunch','Exemple de cours du brunch','Moulins, 03000'],
-    ['renaissance','Exemple de cours Renaissance et Moyen Âge','Langres, 52200'],
-    ['historical','Exemple de cours de danses historiques','Paris, 75000'],
-    ['lycee','Exemple de cours du Lycée','Vallée d’Ossau']
-  ];
-  data.courses=examples.map(([group,heading,origin],index)=>{
-    const course=structuredClone(data.courses[index%data.courses.length]);
-    course.id='tour-'+group;
-    course.date='';
-    course.title=t(heading);
-    course.groups=[group];
-    course.note=t('Ce cours est un exemple. Les pistes et les repères servent à essayer les commandes.');
-    course.players.students=course.players.students.filter(track=>track.asset.startsWith('exercice-'));
-    for(const [i,track] of course.players.students.entries()){
-      track.id=course.id+'-'+i;
-      track.title=t(i===0?'Exercice sonore 1':'Exercice sonore 2');
-      track.origin=origin;
-      track.markers=track.markers.map(mark=>({...mark,label:t(mark.label),note:t(mark.note)}));
-    }
-    course.players.show=course.players.show.map((track,i)=>({...track,title:t(i===0?'Exercice sonore 1':'Exercice sonore 2')}));
-    return course;
-  });
-  const renaissance=data.courses.find(course=>course.id==='tour-renaissance');
-  const collection=[
-    {id:'ecosse',name:'Branle d’Écosse',duration:61.66,video:'Wb0y4zwCbIk',details:'Arbeau décrit les deux premiers branles d’une suite en mesure binaire légère. Dans le premier, les doubles alternent à gauche et à droite et se terminent par un pied croisé.'},
-    {id:'tourdion',name:'Tourdion',duration:45.79,video:'Em-4fPPsZzo',details:'Quatre pieds en l’air alternés, un saut moyen et une posture. Arbeau donne aussi une variante de marque-pied et marque-talon. La vidéo présente une reconstruction sur un autre air que celui du lecteur.'},
-    {id:'montarde',name:'Branle de la Montarde',duration:30.6,video:'IAWqCufe-yc',details:'Quatre doubles à gauche avec de petits sauts, puis chacun fait son tour. La personne qui mène fait la haye en passant devant les femmes et derrière les hommes, puis rejoint la queue.'}
-  ];
-  renaissance.players.students=collection.map(({id,name,duration,video,details})=>{
-    const resource={id:'tour-'+id,kind:'audio',name,mime:'audio/mpeg',duration};
-    data.assets[resource.id]=resource;
-    return {...newEntry(resource),title:name,details:t(details),resources:[
-      {id:id+'-video',kind:'video',title:name,url:'https://www.youtube.com/watch?v='+video},
-      {id:id+'-book',kind:'pdf',title:'Thoinot Arbeau · Orchésographie (1589)',url:new URL('visite/arbeau.html#'+id,import.meta.url).href}
-    ]};
-  });
-  renaissance.note=t('Écoute les airs de l’Orchésographie et compare-les aux vidéos. Les enregistrements du lecteur sont des réalisations instrumentales de la mélodie notée par Arbeau.');
+  const mediaEndpoint=endpoint()+'/api/tour';
+  const catalog=fetch(mediaEndpoint,{cache:'no-store',signal:AbortSignal.timeout(4500)})
+    .then(response=>response.ok?response.json():null).catch(()=>null);
   return {
     identity:{role:'student'},
-    async state(){return structuredClone(data);},
-    async asset(id){
-      if(id==='exercice-1')return testSound(220,16);
-      if(id==='exercice-2')return testSound(294,13);
-      const sample=collection.find(item=>'tour-'+item.id===id);
-      if(sample){
-        const response=await fetch(new URL('visite/audio/'+sample.id+'.mp3',import.meta.url));
+    async state(){
+      const manifest=await catalog;
+      const assets={...manifest?.assets};
+      const examples=[
+        ['brunch','Danses du brunch'],
+        ['renaissance','Danses de la Renaissance et du Moyen Âge'],
+        ['historical','Danses historiques'],
+        ['lycee','Danses françaises au Lycée']
+      ];
+      const courses=examples.map(([group,title])=>{
+        const {students=[],show=[]}=manifest?.themes?.[group]??{};
+        const course={...newCourse(),id:'tour-'+group,date:'',title:t(title),groups:[group],
+          players:{students:students.map(track=>({...track,id:'tour-'+group+'-students-'+track.id})),
+            show:(show.length?show:students.slice(0,2))
+              .map(track=>({...track,id:'tour-'+group+'-show-'+track.id}))}};
+        if(group==='renaissance'){
+          const index=course.players.students.findIndex(track=>/pavane/i.test(track.title||assets[track.asset]?.name||''));
+          const pavane=index>=0?course.players.students.splice(index,1)[0]:null;
+          if(pavane){
+            if(!pavane.resources.some(resource=>resource.kind==='diagram'))
+              pavane.resources.push({id:'tour-pavane-diagram',kind:'diagram',title:atelierPavane.title,url:atelierPavane.page});
+            course.players.students.unshift(pavane);
+          }else{
+            const fallback={id:'tour-pavane-atelier',kind:'audio',name:atelierPavane.title+'.mp3',mime:'audio/mpeg',duration:220};
+            assets[fallback.id]=fallback;
+            course.players.students.unshift({...newEntry(fallback),id:'tour-pavane',title:atelierPavane.title,
+              resources:[{id:'tour-pavane-diagram',kind:'diagram',title:atelierPavane.title,url:atelierPavane.page}]});
+          }
+        }
+        return course;
+      });
+      return {courses,assets,comments:{}};
+    },
+    async asset(id,signal){
+      const manifest=await catalog;
+      const url=id==='tour-pavane-atelier'?atelierPavane.audio:
+        Object.hasOwn(manifest?.assets??{},id)?mediaEndpoint+'/media/'+encodeURIComponent(id):null;
+      if(url){
+        const headers=url.startsWith(mediaEndpoint+'/media/')&&manifest?.accessToken
+          ? {Authorization:'Bearer '+manifest.accessToken} : undefined;
+        const response=await fetch(url,{signal,headers});
         if(response.ok)return response.blob();
       }
       throw new Error(t('Fichier indisponible.'));
