@@ -1,4 +1,5 @@
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=diagram-save1';
+import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=1';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=kinetic-view1';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
 import {coursePart,courseFields,practiceFields,resourceKindFields,courseWithEdit,visiblePracticeLoop} from './course-edits.js?v=apply1';
 import {coursesByMonth} from './course-menu.js?v=course-menu1';
@@ -21,7 +22,7 @@ const tourPanel=$('#tour-panel');
 const tourGroups=$('#tour-groups');
 const modal=$('#modal'), modalBody=$('#modal-body');
 const labels={get students(){return t('Lecteur des élèves');},get show(){return t('Lecteur de représentation');}};
-const kinds={get video(){return t('Vidéo');},get image(){return t('Image ou costume');},get pdf(){return t('PDF ou livre');},get link(){return t('Lien');},get diagram(){return t('Cinétique et Laban');}};
+const kinds={get video(){return t('Vidéo');},get image(){return t('Image ou costume');},get pdf(){return t('PDF ou livre');},get link(){return t('Lien');},get diagram(){return t('Diagramme cinétique');}};
 const toolsText={get scratch(){return 'Scratch';},get echo(){return t('Écho court');},get filter(){return t('Filtre passe-bas');}};
 const notifyNode=$('#notice');
 let state={assets:{},courses:[],comments:{}}, selected='', draft=null, noticeTimer=0, busy=false;
@@ -30,6 +31,7 @@ let courseTracks=new Map(), lastPlayback;
 let stopSlideshow=null;
 let openedSlide=null, modalURLs=new Set(), pageURLs=new Set(), paintFrame=0;
 let controls=new Map(), statusFields=new Map();
+let kineticSession=null;
 const cursors=new Map(), waveforms=new Map(), analysis=new Map(), practiceOptions=new Map(), playbackOptions={
   students:{enabled:false,audible:true},show:{enabled:false,audible:true}
 };
@@ -107,6 +109,10 @@ function writeAccessView(view) {
 
 async function refresh(){
   state=await api.state();
+  for(const record of state.courses)
+    for(const track of Object.values(record.players??{}).flat())
+      for(const resource of track.resources??[])
+        if(isDiagramLink(resource))resource.kind='diagram';
   if(!state.courses.some(c=>c.id===selected)) selected=[...state.courses].sort((a,b)=>b.date.localeCompare(a.date))[0]?.id||'';
   render();
 }
@@ -357,7 +363,10 @@ async function fillResource(item,content) {
       content.replaceChildren(src?mediaFrame(src,item.title||t('Vidéo')):quiet(t('La vidéo s’ouvre chez son hébergeur.')),open);
     }else if(item.kind==='diagram'&&blob){
       const filename=state.assets[item.asset]?.name||'diagramme.json';
-      content.replaceChildren(wrap(make('a',{href:url,download:filename,class:'button',text:t('Télécharger le diagramme JSON')})));
+      const external=safeLink(item.url);
+      content.replaceChildren(wrap(
+        external?link(t('Ouvrir le lecteur du diagramme'),external):null,
+        make('a',{href:url,download:filename,class:'button',text:t('Télécharger le diagramme JSON')})));
     }else content.replaceChildren(open);
   }catch(error){if(content.isConnected)content.replaceChildren(quiet(t(error.message)));}
 }
@@ -366,7 +375,7 @@ const trackResourceGroups={
   image:{get label(){return t('Images');},get empty(){return t('Aucune photo ou image de costume associée à ce morceau.');}},
   pdf:{get label(){return t('Livres et PDF');},get empty(){return t('Aucun livre ou PDF associé à ce morceau.');}},
   link:{get label(){return t('Liens');},get empty(){return t('Aucun lien associé à ce morceau.');}},
-  diagram:{get label(){return t('Cinétique et Laban');},get empty(){return t('Aucun diagramme associé à ce morceau.');}}
+  diagram:{get label(){return t('Diagramme cinétique');},get empty(){return t('Aucun diagramme associé à ce morceau.');}}
 };
 function trackResources(item,kind,track,message='') {
   const group=trackResourceGroups[kind];
@@ -393,6 +402,7 @@ function trackResources(item,kind,track,message='') {
     edit.open=!resources.length;
     content.append(edit,status);
   }
+  if(!isAdmin()&&message)content.append(quiet(message));
   if(!resources.length){
     content.append(quiet(group.empty));
     return;
@@ -408,6 +418,13 @@ function trackResources(item,kind,track,message='') {
     const panel=make('div');
     viewer.replaceChildren(panel);
     void fillResource(resource,panel);
+    if(kind==='diagram'&&track&&canSyncDiagram(resource,state.assets)){
+      viewer.append(button(t('Ouvrir le diagramme avec le Player'),()=>{
+        closeModal();
+        track.diagramToggle.checked=true;
+        void syncKineticDiagram(track,resource);
+      }));
+    }
   }
   choices.append(...buttons);
   content.append(choices,viewer);
@@ -1077,6 +1094,7 @@ function subscriptionNotice(classId) {
 }
 
 function render() {
+  closeKineticDiagram();
   courseZipRequest?.abort();
   courseZipRequest=null;
   window.clearInterval(subscriptionTimer);
@@ -1633,6 +1651,7 @@ function renderTrack(key,list,item,index,editing) {
     if(desk.paused)u.pendingSeek=true;
     else startPractice(u,at,{seek:true});
   };
+  u.seek=setCursor;
   canvas.addEventListener('click',event=>{
     const box=canvas.getBoundingClientRect();
     setCursor((event.clientX-box.left)*duration/box.width);
@@ -1746,6 +1765,12 @@ function renderTrack(key,list,item,index,editing) {
     Object.entries(trackResourceGroups)
       .filter(([kind])=>teacher||kind!=='link'||item.resources.some(resource=>resource.kind==='link'))
       .map(([kind,{label}])=>button(label,()=>trackResources(item,kind,u),{'aria-haspopup':'dialog'})));
+  const diagramCheck=check(t('Diagramme synchronisé'),false,enabled=>{
+    if(!enabled){closeKineticDiagram();return;}
+    void syncKineticDiagram(u);
+  });
+  u.diagramToggle=diagramCheck.querySelector('input');
+  resourceButtons.append(diagramCheck);
   card.append(...[rowTitle,make('div',{class:'plot practice-plot'},canvas,loopBand,line),
     make('div',{class:'tools practice-transport'},start,pause,time,u.bpmButton,view,note),
     make('div',{class:'practice-marks'},u.barButtons),modes,sliders,
@@ -1753,6 +1778,61 @@ function renderTrack(key,list,item,index,editing) {
     resourceButtons,
     editing?trackEditor(key,list,item,index,setCursor):null].flat(Infinity).filter(Boolean));
   return card;
+}
+
+
+function closeKineticDiagram() {
+  const session=kineticSession;
+  if(!session)return;
+  if(session.panel)session.panel.destroy();
+  else{
+    kineticSession=null;
+    session.controller.abort();
+    session.track.diagramToggle.checked=false;
+  }
+}
+
+async function syncKineticDiagram(track,selectedResource) {
+  closeKineticDiagram();
+  track.diagramToggle.checked=true;
+  const source=selectedResource??track.entry.resources.find(item=>canSyncDiagram(item,state.assets));
+  if(!source){
+    track.diagramToggle.checked=false;
+    trackResources(track.entry,'diagram',track,t('Joins le fichier JSON du diagramme pour le synchroniser.'));
+    return;
+  }
+  const controller=new AbortController(),client=api;
+  const session={track,controller};
+  kineticSession=session;
+  try{
+    const diagram=await loadDiagram(source,(id,signal)=>client.asset(id,signal),controller.signal);
+    if(kineticSession!==session||!track.card.isConnected)return;
+    const active=()=>desk.player===track.key&&(desk.trackId===track.id||track.wasPlaying);
+    session.panel=openKineticPanel({diagram,make,button,t,clock,title:source.title||diagram.name,
+      transport:{
+        state(){
+          if(!track.card.isConnected)return null;
+          const playing=active()&&!desk.paused;
+          const time=track.pendingSeek?cursorOf(track.entry):desk.position(track.key,track.id)??track.position??cursorOf(track.entry);
+          return {playing,time,disabled:playing?track.pause.disabled:track.start.disabled};
+        },
+        toggle(){
+          if(active()&&!track.pause.disabled)track.pause.click();
+          else if(!active())track.start.click();
+        },
+        seek(time){track.seek(time);}
+      },
+      onClose(restoreFocus){
+        if(kineticSession!==session)return;
+        kineticSession=null;
+        track.diagramToggle.checked=false;
+        if(restoreFocus)track.diagramToggle.focus({preventScroll:true});
+      }});
+  }catch(error){
+    if(kineticSession!==session)return;
+    closeKineticDiagram();
+    notify(t(error?.message||'Le diagramme n’a pas pu être chargé.'));
+  }
 }
 
 function practiceSlider(u,key,caption,min,max,step,format) {

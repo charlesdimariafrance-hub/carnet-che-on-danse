@@ -788,3 +788,99 @@ dialog:has(.access-roster){width:min(1480px,calc(100% - 1rem))}
 .access-copy-cell textarea{margin-top:.25rem;width:100%;white-space:pre-wrap}
 .access-table .access-row-error{max-width:14rem;color:var(--wine)}
 
+
+.kinetic-window {
+  position:fixed;
+  z-index:16;
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr) auto;
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  pointer-events:none;
+}
+.kinetic-heading,.kinetic-footer,.kinetic-handle,.kinetic-drawer {pointer-events:auto}
+.kinetic-heading,.kinetic-footer {
+  display:flex;
+  align-items:center;
+  gap:.5rem;
+  padding:.35rem .58rem;
+  background:var(--card);
+}
+.kinetic-heading {border-radius:var(--radius) var(--radius) 0 0}
+.kinetic-footer {border-radius:0 0 var(--radius) var(--radius);flex-wrap:wrap}
+.kinetic-title {
+  flex:1;
+  min-width:0;
+  overflow:hidden;
+  text-align:left;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  cursor:move;
+  touch-action:none;
+  border-color:transparent;
+}
+.kinetic-close {min-width:2rem}
+.kinetic-stage {position:relative;min-height:0;isolation:isolate}
+.kinetic-stage::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  background:var(--card);
+  opacity:var(--kinetic-opacity, .75);
+}
+.kinetic-stage canvas {
+  display:block;
+  width:100%;
+  height:100%;
+  opacity:var(--kinetic-opacity, .75);
+  pointer-events:none;
+}
+.kinetic-drawer {
+  position:absolute;
+  top:.32rem;
+  right:.32rem;
+  max-width:min(18rem,92%);
+  max-height:calc(100% - .64rem);
+  overflow:auto;
+  padding:.28rem .55rem;
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  background:var(--card);
+}
+.kinetic-figures {margin:.3rem 0;padding:0;list-style:none}
+.kinetic-figures button {
+  width:100%;
+  margin:.12rem 0;
+  text-align:left;
+}
+.kinetic-footer label {
+  display:flex;
+  align-items:center;
+  gap:.35rem;
+  margin-left:auto;
+  font-size:.8rem;
+}
+.kinetic-footer input[type=range] {width:clamp(3.7rem,18vw,7rem)}
+.kinetic-time,.kinetic-footer output {font-variant-numeric:tabular-nums;white-space:nowrap}
+.kinetic-handle {
+  position:absolute;
+  width:12px;
+  height:12px;
+  min-width:0;
+  min-height:0;
+  padding:0;
+  z-index:1;
+  border:1px solid var(--ink);
+  border-radius:0;
+  background:var(--card);
+  touch-action:none;
+}
+.kinetic-handle[data-edge*=n] {top:0;transform:translateY(-30%);cursor:n-resize}
+.kinetic-handle[data-edge*=s] {bottom:0;transform:translateY(30%);cursor:s-resize}
+.kinetic-handle[data-edge*=w] {left:0;cursor:w-resize}
+.kinetic-handle[data-edge*=e] {right:0;cursor:e-resize}
+.kinetic-handle:is([data-edge=n],[data-edge=s]) {left:calc(50% - 6px)}
+.kinetic-handle:is([data-edge=w],[data-edge=e]) {top:calc(50% - 6px)}
+.kinetic-handle:is([data-edge=nw],[data-edge=se]) {cursor:nwse-resize}
+.kinetic-handle:is([data-edge=ne],[data-edge=sw]) {cursor:nesw-resize}
