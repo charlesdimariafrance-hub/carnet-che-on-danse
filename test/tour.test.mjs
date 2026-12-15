@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { visitPhase, startVisit, resumeVisit, finishVisit, hasVisited, tourSubtitle, tourDiagramElapsed } from '../public/tour.js';
+import { visitPhase, startVisit, resumeVisit, finishVisit, hasVisited, startReview, resumeReview, finishReview, tourSubtitle, tourDiagramElapsed } from '../public/tour.js';
 import { tourApi } from '../public/access.js';
 
 function storage(){
@@ -71,5 +71,20 @@ test('each language shows the spoken caption during the diagram demonstration',(
     assert.ok(tourDiagramElapsed(instant,language)>=0);
     assert.ok(tourSubtitle(instant,language).includes(phrase));
     assert.equal(tourSubtitle(120000,language),'');
+  }
+});
+
+test('the professor can replay without changing the completed public visit',async()=>{
+  const local=storage(), session=storage();
+  const publicVisit=await startVisit(local,session,null);
+  finishVisit(publicVisit,local,session);
+  for(let n=0;n<2;n++){
+    const review=startReview(session);
+    assert.deepEqual(resumeReview(session),review);
+    assert.equal(resumeVisit(local,session),null);
+    finishReview(session);
+    assert.equal(resumeReview(session),null);
+    assert.equal(hasVisited(local),true);
+    assert.equal(await startVisit(local,session,null),null);
   }
 });
