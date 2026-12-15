@@ -161,17 +161,29 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,on
   const close=button('×',()=>destroy(true),{'aria-label':t('Fermer le diagramme'),class:'kinetic-close'});
   const stage=make('div',{class:'kinetic-stage'});
   const canvas=make('canvas',{'aria-hidden':'true'});
-  let page=null;
+  let page=null, pageOrigin;
   if(diagram.page){
     const src=new URL(diagram.page);
     src.searchParams.set('integre','1');
+    src.searchParams.set('v','figures1');
+    pageOrigin=src.origin;
     page=make('iframe',{src:src.href,title:t('Diagramme cinétique synchronisé'),allow:'autoplay',class:'kinetic-page'});
   }
-  const list=make('ol',{class:'kinetic-figures'},diagram.figures.map(figure=>
-    make('li',{},button(clock(figure.t)+' · '+figure.name,()=>transport.seek(figure.t)))));
-  const drawer=diagram.figures.length?make('details',{class:'kinetic-drawer'},
-    make('summary',{text:t('Pas et figures')}),list):null;
-  stage.append(page??canvas,page?'':drawer??'');
+  const list=make('ol',{class:'kinetic-figures'});
+  const drawer=make('details',{class:'kinetic-drawer',hidden:true},
+    make('summary',{text:t('Pas et figures')}),list);
+  let figures=[], activeFigure=-1;
+  function setFigures(items){
+    figures=items.filter(item=>typeof item?.name==='string'&&item.name.trim()&&Number.isFinite(item.t)&&item.t>=0)
+      .sort((a,b)=>a.t-b.t);
+    activeFigure=-1;
+    list.replaceChildren(...figures.map(figure=>make('li',{},
+      button(clock(figure.t)+' · '+figure.name,()=>transport.seek(figure.t),
+        figure.section?{class:'kinetic-section'}:{}))));
+    drawer.hidden=!figures.length;
+  }
+  setFigures(diagram.figures);
+  stage.append(page??canvas,drawer);
   const play=button(t('Lire'),()=>transport.toggle(),{class:'primary'});
   const elapsed=make('output',{class:'kinetic-time'});
   let saved=75;try{saved=Number(localStorage.getItem('che.kinetic.opacity'))||75;}catch{}
@@ -185,6 +197,7 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,on
   }
   /* molette : plus ou moins transparent (de très transparent à 100 % = cache complètement le Player) */
   const wheel=event=>{
+    if(drawer.contains(event.target))return;
     event.preventDefault();
     opacity.value=String(clamp(Number(opacity.value)+(event.deltaY<0?5:-5),5,100));
     setOpacity(opacity.value);
@@ -221,7 +234,12 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,on
   panel.addEventListener('wheel',wheel,{passive:false});
   /* les boutons de la danse (Lire, Pause, Revenir au début, barre, figures) commandent le Player */
   const command=event=>{
-    if(!page||event.source!==page.contentWindow||event.data?.che!=='cmd')return;
+    if(!page||event.source!==page.contentWindow)return;
+    if(event.data?.che==='figures'&&event.origin===pageOrigin&&Array.isArray(event.data.figures)){
+      setFigures(event.data.figures.slice(0,1000));
+      return;
+    }
+    if(event.data?.che!=='cmd')return;
     const {action,t:time}=event.data;
     if(action==='toggle')transport.toggle();
     else if(action==='restart'){transport.seek(0);if(transport.state()?.playing)transport.toggle();}
@@ -255,6 +273,14 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,on
     const state=transport.state();
     if(!state){destroy();return;}
     const time=clamp(state.time,0,diagram.duration);
+    if(drawer.open){
+      const nextFigure=figures.findLastIndex(figure=>figure.t<=time+.01);
+      if(nextFigure!==activeFigure){
+        list.children[activeFigure]?.firstElementChild.removeAttribute('aria-current');
+        list.children[nextFigure]?.firstElementChild.setAttribute('aria-current','step');
+        activeFigure=nextFigure;
+      }
+    }
     if(page){
       const now=performance.now();
       if(now-lastSent>90&&page.contentWindow){

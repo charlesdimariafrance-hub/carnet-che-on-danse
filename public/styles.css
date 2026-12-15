@@ -903,6 +903,24 @@ dialog:has(.access-roster){width:min(1480px,calc(100% - 1rem))}
 /* la vraie danse de l'Atelier dans la fenêtre : la molette ou le curseur règlent sa transparence */
 .kinetic-stage .kinetic-page {display:block;width:100%;height:100%;border:0;pointer-events:auto;opacity:var(--kinetic-opacity, .75);background:transparent}
 .kinetic-stage:has(.kinetic-page)::before {display:none}
+.kinetic-window-embedded .kinetic-drawer {
+  z-index:1;
+  max-width:min(17rem,75%);
+  background:rgba(21,35,53,.74);
+  color:white;
+}
+.kinetic-window-embedded .kinetic-drawer summary {cursor:pointer;color:inherit}
+.kinetic-window-embedded .kinetic-figures button {
+  min-height:2rem;
+  padding:.2rem .4rem;
+  color:inherit;
+  background:transparent;
+  border-color:transparent;
+  font-size:.83rem;
+}
+.kinetic-window-embedded .kinetic-figures .kinetic-section {font-weight:700;color:#d3e9ff}
+.kinetic-figures button[aria-current=step] {background:var(--sky-soft,#dfecf8)}
+.kinetic-window-embedded .kinetic-figures button[aria-current=step] {background:rgba(255,255,255,.22)}
 .kinetic-window-embedded :is(.kinetic-heading,.kinetic-footer) {
   gap:.35rem;
   padding:.12rem .4rem;
