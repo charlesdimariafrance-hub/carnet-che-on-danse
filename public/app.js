@@ -1207,7 +1207,7 @@ function subscriptionNotice(classId) {
   return notice;
 }
 
-function render() {
+function render(restoreLaban=null) {
   closeLabanWindow();
   closeKineticDiagram();
   tourDiagram=null;
@@ -1245,6 +1245,7 @@ function render() {
   const banner=$('.course-banner',main);
   if(banner)stopCourseBackdrop=mountHero(banner);
   if(lastPlayback)showPlaying(lastPlayback);
+  if(restoreLaban){const track=controls.get(restoreLaban.id);if(track?.key===restoreLaban.key){const input=track.card.querySelector('[data-laban-toggle]');if(input){input.click();if(input._labanSelect){input._labanSelect.value=restoreLaban.selection;input._labanSelect.dispatchEvent(new Event('change'));}}}}
   cancelAnimationFrame(paintFrame);
   paintFrame=requestAnimationFrame(()=>{for(const u of controls.values())paint(u);});
 }
@@ -1560,6 +1561,7 @@ function showPlaying(event) {
     }
     u.wasPlaying=isCurrent;
   }
+  syncLaban();
 }
 window.addEventListener('resize',()=>{
   cancelAnimationFrame(paintFrame);
@@ -1765,9 +1767,11 @@ function renderTrack(key,list,item,index,editing) {
     cursors.set(item.id,at);
     u.manualCursor=true;
     updateCursor(u,at);
-    if(desk.player!==key||!(desk.trackId===item.id||u.wasPlaying))return;
-    if(desk.paused)u.pendingSeek=true;
-    else startPractice(u,at,{seek:true});
+    if(desk.player===key&&(desk.trackId===item.id||u.wasPlaying)){
+      if(desk.paused)u.pendingSeek=true;
+      else startPractice(u,at,{seek:true});
+    }
+    syncLaban();
   };
   u.seek=setCursor;
   canvas.addEventListener('click',event=>{
@@ -1887,7 +1891,7 @@ function renderTrack(key,list,item,index,editing) {
   const diagramCheck=check(t('Diagramme synchronisé'),false,enabled=>setKineticDiagram(u,enabled));
   u.diagramToggle=diagramCheck.querySelector('input');
   resourceButtons.append(diagramCheck);
-  addLabanWindowControl(item,resourceButtons);
+  addLabanWindowControl(u,resourceButtons);
   card.append(...[rowTitle,make('div',{class:'plot practice-plot'},canvas,loopBand,line),
     make('div',{class:'tools practice-transport'},start,pause,time,u.bpmButton,view,note),
     make('div',{class:'practice-marks'},u.barButtons),modes,sliders,
@@ -1906,13 +1910,16 @@ const labanDances=[
  ['Branle gai','888d0ab1-2f1b-4012-a444-8c62667a3955'],
  ['Branle ornements','45d2f2a1-1cdc-4425-9eef-a51d0d73ca88']
 ];
-let labanWindow=null;
-function closeLabanWindow(){if(labanWindow){labanWindow.remove();labanWindow=null;}}
-function addLabanWindowControl(item,container){
+let labanWindow=null,labanSession=null;
+const labanOrigin='https://atelier-choregraphie.vercel.app';
+function syncLaban(){labanSession?.sync();}
+function closeLabanWindow(){if(labanSession){labanSession.dispose();labanSession=null;}if(labanWindow){labanWindow.remove();labanWindow=null;}}
+function addLabanWindowControl(track,container){
+ const item=track.entry;
  const name=[item.title,state.assets[item.asset]?.name].filter(Boolean).join(' ').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
  const match=/haut[\s-]*barrois/.test(name)?2:/\bgai\b/.test(name)?3:/ornement/.test(name)&&!/double|simple/.test(name)?4:/\bdouble\b/.test(name)?0:/\bsimple\b/.test(name)?1:-1;
  if(match<0&&!/orchesographie|archeozographie|bran(?:s)?le.*(?:chevaux|avignon)/.test(name))return;
- const toggle=check('Laban animé',false,enabled=>{
+ const toggle=check(({fr:'Laban synchronisé',es:'Laban sincronizado',en:'Synchronized Laban'})[currentLanguage()]||'Laban synchronisé',false,enabled=>{
    if(!enabled){closeLabanWindow();return;}
    closeLabanWindow();
    document.querySelectorAll('[data-laban-toggle]').forEach(el=>{if(el!==input)el.checked=false;});
@@ -1932,7 +1939,28 @@ function addLabanWindowControl(item,container){
    const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','Fermer Laban');close.onclick=()=>{input.checked=false;closeLabanWindow();};
    bar.append(select,range,close);
    const frame=document.createElement('iframe');frame.title='Partition Laban interactive';frame.allow='autoplay';Object.assign(frame.style,{width:'100%',flex:'1',minHeight:'0',border:'0',background:'transparent'});
-   const load=()=>{frame.src='https://atelier-choregraphie.vercel.app/danse.html?d='+labanDances[Number(select.value)][1];};select.onchange=load;
+   const load=()=>{frame.src=labanOrigin+'/danse.html?'+new URLSearchParams({d:labanDances[Number(select.value)][1],integre:'1',lang:currentLanguage()});};select.onchange=load;
+   const active=()=>desk.player===track.key&&(desk.trackId===track.id||track.wasPlaying);
+   const sync=()=>{
+     if(!track.card.isConnected)return;
+     const time=track.pendingSeek?cursorOf(item):desk.position(track.key,track.id)??track.position??cursorOf(item);
+     frame.contentWindow?.postMessage({che:'sync',t:time,playing:active()&&!desk.paused,rate:track.options?.rate||1},labanOrigin);
+   };
+   const receive=e=>{
+     if(e.origin!==labanOrigin||e.source!==frame.contentWindow||!e.data)return;
+     const m=e.data;
+     if(m.che==='pret'){sync();return;}
+     if(m.che!=='cmd')return;
+     if(m.action==='play'){if(!active())track.start.click();else if(desk.paused&&!track.pause.disabled)track.pause.click();}
+     else if(m.action==='pause'){if(active()&&!desk.paused&&!track.pause.disabled)track.pause.click();}
+     else if(m.action==='seek'&&typeof m.t==='number'&&Number.isFinite(m.t))track.seek(m.t);
+     sync();
+   };
+   const timer=setInterval(sync,250);
+   window.addEventListener('message',receive);
+   frame.addEventListener('load',sync);
+   labanSession={id:track.id,key:track.key,sync,selection:()=>select.value,dispose(){clearInterval(timer);window.removeEventListener('message',receive);input.checked=false;}};
+   input._labanSelect=select;
    panel.append(bar,frame);
    function drag(el,edges){
      el.addEventListener('pointerdown',e=>{
@@ -2029,6 +2057,7 @@ function practiceSlider(u,key,caption,min,max,step,format) {
       value.textContent=format(u.options[key]);
       field.setAttribute('aria-valuetext',value.textContent);
       desk.updatePractice(u.key,u.entry.id,{[key]:u.options[key]});
+      syncLaban();
     }});
   return make('label',{class:'practice-slider'},make('span',{},caption,value),field);
 }
@@ -2533,7 +2562,7 @@ languageSelect.addEventListener('change',()=>{
       repeatTourNarration();
       updateTour();
     });
-  }else render();
+  }else render(labanSession?{id:labanSession.id,key:labanSession.key,selection:labanSession.selection()}:null);
 });
 $('#public-tour').addEventListener('click',tourOffer);
 $('#tour-exit').addEventListener('click',closeTour);
