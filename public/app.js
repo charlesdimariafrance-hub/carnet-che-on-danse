@@ -1208,6 +1208,7 @@ function subscriptionNotice(classId) {
 }
 
 function render() {
+  closeLabanWindow();
   closeKineticDiagram();
   tourDiagram=null;
   courseZipRequest?.abort();
@@ -1886,6 +1887,7 @@ function renderTrack(key,list,item,index,editing) {
   const diagramCheck=check(t('Diagramme synchronisé'),false,enabled=>setKineticDiagram(u,enabled));
   u.diagramToggle=diagramCheck.querySelector('input');
   resourceButtons.append(diagramCheck);
+  addLabanWindowControl(item,resourceButtons);
   card.append(...[rowTitle,make('div',{class:'plot practice-plot'},canvas,loopBand,line),
     make('div',{class:'tools practice-transport'},start,pause,time,u.bpmButton,view,note),
     make('div',{class:'practice-marks'},u.barButtons),modes,sliders,
@@ -1895,6 +1897,69 @@ function renderTrack(key,list,item,index,editing) {
   return card;
 }
 
+
+
+const labanDances=[
+ ['Branle double','7d2ae31c-c135-49b5-974b-594b22a4aa6a'],
+ ['Branle simple','f064bdb3-c5d0-49fa-bcfb-744dc58bd6c5'],
+ ['Branle du Haut-Barrois','8b1ef20a-b298-4bd6-85ee-edb2e04e48aa'],
+ ['Branle gai','888d0ab1-2f1b-4012-a444-8c62667a3955'],
+ ['Branle ornements','45d2f2a1-1cdc-4425-9eef-a51d0d73ca88']
+];
+let labanWindow=null;
+function closeLabanWindow(){if(labanWindow){labanWindow.remove();labanWindow=null;}}
+function addLabanWindowControl(item,container){
+ const name=[item.title,state.assets[item.asset]?.name].filter(Boolean).join(' ').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
+ const match=/haut[\s-]*barrois/.test(name)?2:/\bgai\b/.test(name)?3:/ornement/.test(name)&&!/double|simple/.test(name)?4:/\bdouble\b/.test(name)?0:/\bsimple\b/.test(name)?1:-1;
+ if(match<0&&!/orchesographie|archeozographie|bran(?:s)?le.*(?:chevaux|avignon)/.test(name))return;
+ const toggle=check('Laban animé',false,enabled=>{
+   if(!enabled){closeLabanWindow();return;}
+   closeLabanWindow();
+   document.querySelectorAll('[data-laban-toggle]').forEach(el=>{if(el!==input)el.checked=false;});
+   const panel=document.createElement('section');labanWindow=panel;
+   const key='che-laban-window-v1';
+   let saved={};try{saved=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch{}
+   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+   let w=clamp(saved.w||480,Math.min(240,innerWidth),innerWidth),h=clamp(saved.h||560,Math.min(180,innerHeight),innerHeight);
+   let x=clamp(saved.x??20,0,innerWidth-w),y=clamp(saved.y??40,0,innerHeight-h),opacity=clamp(saved.opacity??100,20,100);
+   Object.assign(panel.style,{position:'fixed',zIndex:'2147483000',display:'flex',flexDirection:'column',background:'#fff',color:'#222',border:'2px solid #777',borderRadius:'8px',boxShadow:'0 5px 24px #0005',boxSizing:'border-box'});
+   const apply=()=>Object.assign(panel.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px',opacity:String(opacity/100)});
+   const save=()=>{try{localStorage.setItem(key,JSON.stringify({x,y,w,h,opacity}));}catch{}};
+   const bar=document.createElement('div');Object.assign(bar.style,{display:'flex',alignItems:'center',gap:'5px',padding:'7px',background:'#eee',touchAction:'none',cursor:'move',flexWrap:'wrap'});
+   const label=document.createElement('strong');label.textContent='Laban';bar.append(label);
+   const select=document.createElement('select');select.setAttribute('aria-label','Partition Laban');labanDances.forEach(([title,id],i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=title;select.append(o);});select.value=String(Math.max(0,match));
+   const range=document.createElement('input');range.type='range';range.min='20';range.max='100';range.value=String(opacity);range.title='Transparence';range.setAttribute('aria-label','Opacité');range.style.width='65px';range.oninput=()=>{opacity=Number(range.value);apply();save();};
+   const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','Fermer Laban');close.onclick=()=>{input.checked=false;closeLabanWindow();};
+   bar.append(select,range,close);
+   const frame=document.createElement('iframe');frame.title='Partition Laban interactive';frame.allow='autoplay';Object.assign(frame.style,{width:'100%',flex:'1',minHeight:'0',border:'0',background:'transparent'});
+   const load=()=>{frame.src='https://atelier-choregraphie.vercel.app/danse.html?d='+labanDances[Number(select.value)][1];};select.onchange=load;
+   panel.append(bar,frame);
+   function drag(el,edges){
+     el.addEventListener('pointerdown',e=>{
+       if(e.button!==0||(!edges&&e.target.closest('input,select,button')))return;
+       e.preventDefault();el.setPointerCapture(e.pointerId);
+       const start=[e.clientX,e.clientY,x,y,w,h];
+       const move=ev=>{const dx=ev.clientX-start[0],dy=ev.clientY-start[1];if(!edges){x=clamp(start[2]+dx,0,innerWidth-w);y=clamp(start[3]+dy,0,innerHeight-h);}else{
+         if(edges.includes('e'))w=clamp(start[4]+dx,Math.min(240,innerWidth-x),innerWidth-x);
+         if(edges.includes('s'))h=clamp(start[5]+dy,Math.min(180,innerHeight-y),innerHeight-y);
+         if(edges.includes('w')){x=clamp(start[2]+dx,0,Math.max(0,start[2]+start[4]-240));w=start[2]+start[4]-x;}
+         if(edges.includes('n')){y=clamp(start[3]+dy,0,Math.max(0,start[3]+start[5]-180));h=start[3]+start[5]-y;}
+       }apply();};
+       const end=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('lostpointercapture',end);save();};
+       el.addEventListener('pointermove',move);el.addEventListener('lostpointercapture',end);
+     });
+   }
+   drag(bar,'');
+   for(const edge of ['n','s','e','w','ne','nw','se','sw']){
+     const grip=document.createElement('div');Object.assign(grip.style,{position:'absolute',touchAction:'none',zIndex:'2',cursor:edge+'-resize',width:edge.length===1&&/n|s/.test(edge)?'calc(100% - 24px)':'12px',height:edge.length===1&&/e|w/.test(edge)?'calc(100% - 24px)':'12px'});
+     if(edge.includes('n'))grip.style.top='-5px';else if(edge.includes('s'))grip.style.bottom='-5px';else grip.style.top='12px';
+     if(edge.includes('w'))grip.style.left='-5px';else if(edge.includes('e'))grip.style.right='-5px';else grip.style.left='12px';
+     panel.append(grip);drag(grip,edge);
+   }
+   apply();document.body.append(panel);load();
+ });
+ const input=toggle.querySelector('input');input.dataset.labanToggle='1';container.append(toggle);
+}
 
 function setKineticDiagram(track,enabled,resource) {
   if(!track.card.isConnected)return;
