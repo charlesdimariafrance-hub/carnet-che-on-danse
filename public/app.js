@@ -1248,7 +1248,7 @@ function render(restoreLaban=null) {
   if(lastPlayback)showPlaying(lastPlayback);
   if(restoreLaban){
     const track=controls.get(restoreLaban.id);
-    if(track?.key===restoreLaban.key)track.openLaban?.(restoreLaban.selection);
+    if(track?.key===restoreLaban.key)track.openLaban?.(restoreLaban.danceId);
   }
   cancelAnimationFrame(paintFrame);
   paintFrame=requestAnimationFrame(()=>{for(const u of controls.values())paint(u);});
@@ -1516,7 +1516,7 @@ function updateNote(u, at) {
   if(u.note.textContent!==result)u.note.textContent=result;
 }
 function pauseButton(key) {
-  return button(t('Pause'),async()=>{await desk.togglePause(key);syncLaban();},{disabled:true});
+  return button(t('Pause'),()=>desk.togglePause(key),{disabled:true});
 }
 function updatePauseButton(control,enabled) {
   if(!control)return;
@@ -1565,7 +1565,6 @@ function showPlaying(event) {
     }
     u.wasPlaying=isCurrent;
   }
-  syncLaban(false);
 }
 window.addEventListener('resize',()=>{
   cancelAnimationFrame(paintFrame);
@@ -1641,7 +1640,6 @@ function startPractice(u, at, {fromMark=false, count=false, seek=false}={}) {
   updateCursor(u,cursorOf(entry));
   void desk.playPractice(key,entry,range,{...playerSettings(key,count),rate:options.rate,db:options.db,
     click:options.click?tempoOf(u):null});
-  syncLaban();
   void loadTempo(u);
 }
 
@@ -1751,14 +1749,11 @@ function renderTrack(key,list,item,index,editing) {
   const teacher=isAdmin();
   const options=optionsFor(item);
   let u;
-  const pause=button(t('Pause'),async()=>{
+  const pause=button(t('Pause'),()=>{
     if(u.pendingSeek){
       u.pendingSeek=false;
       startPractice(u,cursorOf(item),{seek:true});
-    }else{
-      await desk.togglePause(key);
-      syncLaban();
-    }
+    }else void desk.togglePause(key);
   },{disabled:true,class:'practice-pause'});
   const start=button(t('Lire'),()=>{
     const playing=desk.player===key&&!desk.paused&&(desk.trackId===item.id||u.wasPlaying);
@@ -1779,7 +1774,6 @@ function renderTrack(key,list,item,index,editing) {
       if(desk.paused)u.pendingSeek=true;
       else startPractice(u,at,{seek:true});
     }
-    syncLaban();
   };
   u.seek=setCursor;
   canvas.addEventListener('click',event=>{
@@ -1917,12 +1911,11 @@ const labanDances=[
  ['Branle gai','888d0ab1-2f1b-4012-a444-8c62667a3955'],
  ['Branle ornements','45d2f2a1-1cdc-4425-9eef-a51d0d73ca88']
 ];
-const labanOrigin='https://atelier-choregraphie.vercel.app';
+const labanComparer='https://atelier-choregraphie.vercel.app/laban-comparer.html';
 const labanStorageKey='che-laban-window-v1';
-const labanMinSize=220;
+const labanMinSize=260;
 let labanSession=null;
 
-function syncLaban(force=true){labanSession?.sync(force);}
 function closeLabanWindow(restoreFocus=false){
   const session=labanSession;
   labanSession=null;
@@ -1936,18 +1929,20 @@ function labanButton(track){
   const match=/haut[\s-]*barrois/.test(name)?2:/\bgai\b/.test(name)?3:
     /ornement/.test(name)&&!/double|simple/.test(name)?4:/\bdouble\b/.test(name)?0:/\bsimple\b/.test(name)?1:-1;
   if(match<0&&!/orchesographie|archeozographie|bran(?:s)?le.*(?:chevaux|avignon)/.test(name))return null;
-  const control=button('Laban',()=>openLabanWindow(track,control,Math.max(0,match),true),{'aria-haspopup':'dialog'});
-  track.openLaban=selection=>openLabanWindow(track,control,selection);
+  const danceId=labanDances[Math.max(0,match)][1];
+  const control=button('Laban',()=>openLabanWindow(track,control,danceId,true),{'aria-haspopup':'dialog'});
+  track.openLaban=id=>openLabanWindow(track,control,id);
   return control;
 }
 
-function openLabanWindow(track,control,selection,focus=false){
+function openLabanWindow(track,control,danceId,focus=false){
   closeLabanWindow();
+  const lang=currentLanguage();
   const labels={
-    fr:{partition:'Partition Laban',opacity:'Opacité',close:'Fermer Laban'},
-    es:{partition:'Partitura Laban',opacity:'Opacidad',close:'Cerrar Laban'},
-    en:{partition:'Laban score',opacity:'Opacity',close:'Close Laban'}
-  }[currentLanguage()];
+    fr:{partition:'Comparateur Laban',opacity:'Opacité',close:'Fermer Laban',move:'Déplacer',resize:'Redimensionner'},
+    es:{partition:'Comparador Laban',opacity:'Opacidad',close:'Cerrar Laban',move:'Mover',resize:'Cambiar tamaño'},
+    en:{partition:'Laban comparison',opacity:'Opacity',close:'Close Laban',move:'Move',resize:'Resize'}
+  }[lang];
   let saved={};
   try{saved=JSON.parse(localStorage.getItem(labanStorageKey)||'{}')??{};}catch{}
   const value=(key,fallback)=>Number.isFinite(saved[key])?saved[key]:fallback;
@@ -1966,9 +1961,6 @@ function openLabanWindow(track,control,selection,focus=false){
   const save=()=>{
     try{localStorage.setItem(labanStorageKey,JSON.stringify({x,y,w,h,opacity}));}catch{}
   };
-  const select=make('select',{'aria-label':labels.partition},
-    labanDances.map(([text],index)=>make('option',{value:String(index),text})));
-  select.value=String(selection);
   const range=make('input',{type:'range',min:20,max:100,value:opacity,title:labels.opacity,'aria-label':labels.opacity});
   range.addEventListener('input',()=>{
     opacity=Number(range.value);
@@ -1976,8 +1968,10 @@ function openLabanWindow(track,control,selection,focus=false){
     save();
   });
   const close=button('×',()=>closeLabanWindow(true),{'aria-label':labels.close});
-  const bar=make('div',{class:'laban-bar'},make('strong',{text:'Laban'}),select,range,close);
-  const frame=make('iframe',{class:'laban-frame',title:labels.partition,allow:'autoplay'});
+  const bar=make('div',{class:'laban-bar'},make('strong',{text:'Laban'}),range,close);
+  const url=new URL(labanComparer);
+  url.search=new URLSearchParams({lang,sel:danceId});
+  const frame=make('iframe',{class:'laban-frame',title:labels.partition,allow:'autoplay',src:url.href});
   panel.append(bar,frame);
   panel.addEventListener('keydown',event=>{
     if(event.key==='Escape'){
@@ -1986,46 +1980,8 @@ function openLabanWindow(track,control,selection,focus=false){
     }
   });
 
-  const load=()=>{
-    const url=new URL('/danse.html',labanOrigin);
-    url.search=new URLSearchParams({d:labanDances[Number(select.value)][1],integre:'1',lang:currentLanguage()});
-    frame.src=url.href;
-  };
-  select.addEventListener('change',load);
-  const item=track.entry;
-  const active=()=>desk.player===track.key&&(desk.trackId===track.id||track.wasPlaying);
-  let lastSync;
-  const sync=(force=true)=>{
-    if(!track.card.isConnected)return;
-    const selected=active();
-    const position=selected?desk.position(track.key,track.id):undefined;
-    const t=track.pendingSeek?cursorOf(item):position??track.position??cursorOf(item);
-    const playing=selected&&track.wasPlaying&&!desk.paused;
-    const rate=selected?desk.practice?.rate??1:track.options?.rate??1;
-    if(!force&&lastSync&&playing===lastSync.playing&&rate===lastSync.rate&&t>=lastSync.t)return;
-    lastSync={che:'sync',t,playing,rate};
-    frame.contentWindow?.postMessage(lastSync,labanOrigin);
-  };
-  const receive=event=>{
-    if(event.origin!==labanOrigin||event.source!==frame.contentWindow||!event.data)return;
-    const {che,action,t}=event.data;
-    if(che==='pret'){sync();return;}
-    if(che!=='cmd')return;
-    if(action==='play'){
-      if(!active())track.start.click();
-      else if(desk.paused&&!track.pause.disabled)track.pause.click();
-    }else if(action==='pause'){
-      if(active()&&!desk.paused&&!track.pause.disabled)track.pause.click();
-    }else if(action==='seek'&&Number.isFinite(t))track.seek(t);
-    sync();
-  };
-  const timer=setInterval(sync,250);
-  window.addEventListener('message',receive);
   window.addEventListener('resize',fit);
-  frame.addEventListener('load',()=>sync());
-  labanSession={id:track.id,key:track.key,sync,selection:()=>select.value,dispose(restoreFocus){
-    clearInterval(timer);
-    window.removeEventListener('message',receive);
+  labanSession={id:track.id,key:track.key,danceId,dispose(restoreFocus){
     window.removeEventListener('resize',fit);
     panel.remove();
     if(restoreFocus)control.focus({preventScroll:true});
@@ -2062,14 +2018,19 @@ function openLabanWindow(track,control,selection,focus=false){
   }
   drag(bar);
   for(const edge of ['n','s','e','w','ne','nw','se','sw']){
-    const handle=make('div',{class:'laban-grip',dataset:{edge},'aria-hidden':'true'});
+    const handle=make('div',{class:'laban-grip',dataset:{edge},title:labels.resize,'aria-hidden':'true'});
     panel.append(handle);
     drag(handle,edge);
   }
+  // The move target beside each resize corner keeps both gestures available on touchscreens.
+  for(const corner of ['ne','nw','se','sw']){
+    const handle=make('div',{class:'laban-move-grip',dataset:{corner},title:labels.move,text:'✥','aria-hidden':'true'});
+    panel.append(handle);
+    drag(handle);
+  }
   fit();
-  load();
   document.body.append(panel);
-  if(focus)select.focus({preventScroll:true});
+  if(focus)close.focus({preventScroll:true});
 }
 
 function setKineticDiagram(track,enabled,resource) {
@@ -2140,7 +2101,6 @@ function practiceSlider(u,key,caption,min,max,step,format) {
       value.textContent=format(u.options[key]);
       field.setAttribute('aria-valuetext',value.textContent);
       desk.updatePractice(u.key,u.entry.id,{[key]:u.options[key]});
-      syncLaban();
     }});
   return make('label',{class:'practice-slider'},make('span',{},caption,value),field);
 }
@@ -2645,7 +2605,7 @@ languageSelect.addEventListener('change',()=>{
       repeatTourNarration();
       updateTour();
     });
-  }else render(labanSession?{id:labanSession.id,key:labanSession.key,selection:labanSession.selection()}:null);
+  }else render(labanSession);
 });
 $('#public-tour').addEventListener('click',tourOffer);
 $('#tour-exit').addEventListener('click',closeTour);
