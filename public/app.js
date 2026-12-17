@@ -450,13 +450,14 @@ function trackResources(item,kind,track,message='') {
     content.append(edit,status);
   }
   if(!isAdmin()&&message)content.append(quiet(message));
-  if(!resources.length){
+  const available=kind==='pdf'&&hasLabanBranles(item)?[...resources,labanBranlesPdf]:resources;
+  if(!available.length){
     content.append(quiet(group.empty));
     return;
   }
   const choices=make('div',{class:'tools resource-choices',role:'group','aria-label':group.label+' du morceau'});
   const viewer=make('div');
-  const buttons=resources.map((resource,index)=>button(resource.title||kinds[kind]+' '+(index+1),
+  const buttons=available.map((resource,index)=>button(resource.title||kinds[kind]+' '+(index+1),
     ()=>show(resource,index),{'aria-pressed':'false'}));
   function show(resource,index) {
     clearModalFiles();
@@ -481,7 +482,7 @@ function trackResources(item,kind,track,message='') {
     content.append(choices);
   }
   content.append(viewer);
-  show(resources[0],0);
+  show(available[0],0);
 }
 function slideVideo(url,name) {
   const embedded=videoEmbed(url);
@@ -1245,7 +1246,10 @@ function render(restoreLaban=null) {
   const banner=$('.course-banner',main);
   if(banner)stopCourseBackdrop=mountHero(banner);
   if(lastPlayback)showPlaying(lastPlayback);
-  if(restoreLaban){const track=controls.get(restoreLaban.id);if(track?.key===restoreLaban.key){const input=track.card.querySelector('[data-laban-toggle]');if(input){input.click();if(input._labanSelect){input._labanSelect.value=restoreLaban.selection;input._labanSelect.dispatchEvent(new Event('change'));}}}}
+  if(restoreLaban){
+    const track=controls.get(restoreLaban.id);
+    if(track?.key===restoreLaban.key)track.openLaban?.(restoreLaban.selection);
+  }
   cancelAnimationFrame(paintFrame);
   paintFrame=requestAnimationFrame(()=>{for(const u of controls.values())paint(u);});
 }
@@ -1512,7 +1516,7 @@ function updateNote(u, at) {
   if(u.note.textContent!==result)u.note.textContent=result;
 }
 function pauseButton(key) {
-  return button(t('Pause'),()=>desk.togglePause(key),{disabled:true});
+  return button(t('Pause'),async()=>{await desk.togglePause(key);syncLaban();},{disabled:true});
 }
 function updatePauseButton(control,enabled) {
   if(!control)return;
@@ -1561,7 +1565,7 @@ function showPlaying(event) {
     }
     u.wasPlaying=isCurrent;
   }
-  syncLaban();
+  syncLaban(false);
 }
 window.addEventListener('resize',()=>{
   cancelAnimationFrame(paintFrame);
@@ -1637,6 +1641,7 @@ function startPractice(u, at, {fromMark=false, count=false, seek=false}={}) {
   updateCursor(u,cursorOf(entry));
   void desk.playPractice(key,entry,range,{...playerSettings(key,count),rate:options.rate,db:options.db,
     click:options.click?tempoOf(u):null});
+  syncLaban();
   void loadTempo(u);
 }
 
@@ -1746,11 +1751,14 @@ function renderTrack(key,list,item,index,editing) {
   const teacher=isAdmin();
   const options=optionsFor(item);
   let u;
-  const pause=button(t('Pause'),()=>{
+  const pause=button(t('Pause'),async()=>{
     if(u.pendingSeek){
       u.pendingSeek=false;
       startPractice(u,cursorOf(item),{seek:true});
-    }else void desk.togglePause(key);
+    }else{
+      await desk.togglePause(key);
+      syncLaban();
+    }
   },{disabled:true,class:'practice-pause'});
   const start=button(t('Lire'),()=>{
     const playing=desk.player===key&&!desk.paused&&(desk.trackId===item.id||u.wasPlaying);
@@ -1884,14 +1892,13 @@ function renderTrack(key,list,item,index,editing) {
   const tempoEditor=teacher?make('details',{class:'teacher-tempo'},make('summary',{text:t('Corriger le BPM')}),editTempo(u)):null;
   const resourceButtons=make('div',{class:'tools track-resources',role:'group','aria-label':t('Ressources de ')+itemTitle(item)},
     button(t('Carte de France'),()=>place(item,u),{'aria-haspopup':'dialog'}),
-    hasLabanBranles(item)?button('Laban',()=>resourcePopup(labanBranlesPdf),{'aria-haspopup':'dialog'}):null,
+    labanButton(u),
     Object.entries(trackResourceGroups)
       .filter(([kind])=>teacher||kind!=='link'||item.resources.some(resource=>resource.kind==='link'))
       .map(([kind,{label}])=>button(label,()=>trackResources(item,kind,u),{'aria-haspopup':'dialog'})));
   const diagramCheck=check(t('Diagramme synchronisé'),false,enabled=>setKineticDiagram(u,enabled));
   u.diagramToggle=diagramCheck.querySelector('input');
   resourceButtons.append(diagramCheck);
-  addLabanWindowControl(u,resourceButtons);
   card.append(...[rowTitle,make('div',{class:'plot practice-plot'},canvas,loopBand,line),
     make('div',{class:'tools practice-transport'},start,pause,time,u.bpmButton,view,note),
     make('div',{class:'practice-marks'},u.barButtons),modes,sliders,
@@ -1910,83 +1917,159 @@ const labanDances=[
  ['Branle gai','888d0ab1-2f1b-4012-a444-8c62667a3955'],
  ['Branle ornements','45d2f2a1-1cdc-4425-9eef-a51d0d73ca88']
 ];
-let labanWindow=null,labanSession=null;
 const labanOrigin='https://atelier-choregraphie.vercel.app';
-function syncLaban(){labanSession?.sync();}
-function closeLabanWindow(){if(labanSession){labanSession.dispose();labanSession=null;}if(labanWindow){labanWindow.remove();labanWindow=null;}}
-function addLabanWindowControl(track,container){
- const item=track.entry;
- const name=[item.title,state.assets[item.asset]?.name].filter(Boolean).join(' ').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
- const match=/haut[\s-]*barrois/.test(name)?2:/\bgai\b/.test(name)?3:/ornement/.test(name)&&!/double|simple/.test(name)?4:/\bdouble\b/.test(name)?0:/\bsimple\b/.test(name)?1:-1;
- if(match<0&&!/orchesographie|archeozographie|bran(?:s)?le.*(?:chevaux|avignon)/.test(name))return;
- const toggle=check(({fr:'Laban synchronisé',es:'Laban sincronizado',en:'Synchronized Laban'})[currentLanguage()]||'Laban synchronisé',false,enabled=>{
-   if(!enabled){closeLabanWindow();return;}
-   closeLabanWindow();
-   document.querySelectorAll('[data-laban-toggle]').forEach(el=>{if(el!==input)el.checked=false;});
-   const panel=document.createElement('section');labanWindow=panel;
-   const key='che-laban-window-v1';
-   let saved={};try{saved=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch{}
-   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
-   let w=clamp(saved.w||480,Math.min(240,innerWidth),innerWidth),h=clamp(saved.h||560,Math.min(180,innerHeight),innerHeight);
-   let x=clamp(saved.x??20,0,innerWidth-w),y=clamp(saved.y??40,0,innerHeight-h),opacity=clamp(saved.opacity??100,20,100);
-   Object.assign(panel.style,{position:'fixed',zIndex:'2147483000',display:'flex',flexDirection:'column',background:'#fff',color:'#222',border:'2px solid #777',borderRadius:'8px',boxShadow:'0 5px 24px #0005',boxSizing:'border-box'});
-   const apply=()=>Object.assign(panel.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px',opacity:String(opacity/100)});
-   const save=()=>{try{localStorage.setItem(key,JSON.stringify({x,y,w,h,opacity}));}catch{}};
-   const bar=document.createElement('div');Object.assign(bar.style,{display:'flex',alignItems:'center',gap:'5px',padding:'7px',background:'#eee',touchAction:'none',cursor:'move',flexWrap:'wrap'});
-   const label=document.createElement('strong');label.textContent='Laban';bar.append(label);
-   const select=document.createElement('select');select.setAttribute('aria-label','Partition Laban');labanDances.forEach(([title,id],i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=title;select.append(o);});select.value=String(Math.max(0,match));
-   const range=document.createElement('input');range.type='range';range.min='20';range.max='100';range.value=String(opacity);range.title='Transparence';range.setAttribute('aria-label','Opacité');range.style.width='65px';range.oninput=()=>{opacity=Number(range.value);apply();save();};
-   const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','Fermer Laban');close.onclick=()=>{input.checked=false;closeLabanWindow();};
-   bar.append(select,range,close);
-   const frame=document.createElement('iframe');frame.title='Partition Laban interactive';frame.allow='autoplay';Object.assign(frame.style,{width:'100%',flex:'1',minHeight:'0',border:'0',background:'transparent'});
-   const load=()=>{frame.src=labanOrigin+'/danse.html?'+new URLSearchParams({d:labanDances[Number(select.value)][1],integre:'1',lang:currentLanguage()});};select.onchange=load;
-   const active=()=>desk.player===track.key&&(desk.trackId===track.id||track.wasPlaying);
-   const sync=()=>{
-     if(!track.card.isConnected)return;
-     const time=track.pendingSeek?cursorOf(item):desk.position(track.key,track.id)??track.position??cursorOf(item);
-     frame.contentWindow?.postMessage({che:'sync',t:time,playing:active()&&!desk.paused,rate:track.options?.rate||1},labanOrigin);
-   };
-   const receive=e=>{
-     if(e.origin!==labanOrigin||e.source!==frame.contentWindow||!e.data)return;
-     const m=e.data;
-     if(m.che==='pret'){sync();return;}
-     if(m.che!=='cmd')return;
-     if(m.action==='play'){if(!active())track.start.click();else if(desk.paused&&!track.pause.disabled)track.pause.click();}
-     else if(m.action==='pause'){if(active()&&!desk.paused&&!track.pause.disabled)track.pause.click();}
-     else if(m.action==='seek'&&typeof m.t==='number'&&Number.isFinite(m.t))track.seek(m.t);
-     sync();
-   };
-   const timer=setInterval(sync,250);
-   window.addEventListener('message',receive);
-   frame.addEventListener('load',sync);
-   labanSession={id:track.id,key:track.key,sync,selection:()=>select.value,dispose(){clearInterval(timer);window.removeEventListener('message',receive);input.checked=false;}};
-   input._labanSelect=select;
-   panel.append(bar,frame);
-   function drag(el,edges){
-     el.addEventListener('pointerdown',e=>{
-       if(e.button!==0||(!edges&&e.target.closest('input,select,button')))return;
-       e.preventDefault();el.setPointerCapture(e.pointerId);
-       const start=[e.clientX,e.clientY,x,y,w,h];
-       const move=ev=>{const dx=ev.clientX-start[0],dy=ev.clientY-start[1];if(!edges){x=clamp(start[2]+dx,0,innerWidth-w);y=clamp(start[3]+dy,0,innerHeight-h);}else{
-         if(edges.includes('e'))w=clamp(start[4]+dx,Math.min(240,innerWidth-x),innerWidth-x);
-         if(edges.includes('s'))h=clamp(start[5]+dy,Math.min(180,innerHeight-y),innerHeight-y);
-         if(edges.includes('w')){x=clamp(start[2]+dx,0,Math.max(0,start[2]+start[4]-240));w=start[2]+start[4]-x;}
-         if(edges.includes('n')){y=clamp(start[3]+dy,0,Math.max(0,start[3]+start[5]-180));h=start[3]+start[5]-y;}
-       }apply();};
-       const end=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('lostpointercapture',end);save();};
-       el.addEventListener('pointermove',move);el.addEventListener('lostpointercapture',end);
-     });
-   }
-   drag(bar,'');
-   for(const edge of ['n','s','e','w','ne','nw','se','sw']){
-     const grip=document.createElement('div');Object.assign(grip.style,{position:'absolute',touchAction:'none',zIndex:'2',cursor:edge+'-resize',width:edge.length===1&&/n|s/.test(edge)?'calc(100% - 24px)':'12px',height:edge.length===1&&/e|w/.test(edge)?'calc(100% - 24px)':'12px'});
-     if(edge.includes('n'))grip.style.top='-5px';else if(edge.includes('s'))grip.style.bottom='-5px';else grip.style.top='12px';
-     if(edge.includes('w'))grip.style.left='-5px';else if(edge.includes('e'))grip.style.right='-5px';else grip.style.left='12px';
-     panel.append(grip);drag(grip,edge);
-   }
-   apply();document.body.append(panel);load();
- });
- const input=toggle.querySelector('input');input.dataset.labanToggle='1';container.append(toggle);
+const labanStorageKey='che-laban-window-v1';
+const labanMinSize=220;
+let labanSession=null;
+
+function syncLaban(force=true){labanSession?.sync(force);}
+function closeLabanWindow(restoreFocus=false){
+  const session=labanSession;
+  labanSession=null;
+  session?.dispose(restoreFocus);
+}
+
+function labanButton(track){
+  const item=track.entry;
+  const name=[item.title,state.assets[item.asset]?.name].filter(Boolean).join(' ')
+    .normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
+  const match=/haut[\s-]*barrois/.test(name)?2:/\bgai\b/.test(name)?3:
+    /ornement/.test(name)&&!/double|simple/.test(name)?4:/\bdouble\b/.test(name)?0:/\bsimple\b/.test(name)?1:-1;
+  if(match<0&&!/orchesographie|archeozographie|bran(?:s)?le.*(?:chevaux|avignon)/.test(name))return null;
+  const control=button('Laban',()=>openLabanWindow(track,control,Math.max(0,match),true),{'aria-haspopup':'dialog'});
+  track.openLaban=selection=>openLabanWindow(track,control,selection);
+  return control;
+}
+
+function openLabanWindow(track,control,selection,focus=false){
+  closeLabanWindow();
+  const labels={
+    fr:{partition:'Partition Laban',opacity:'Opacité',close:'Fermer Laban'},
+    es:{partition:'Partitura Laban',opacity:'Opacidad',close:'Cerrar Laban'},
+    en:{partition:'Laban score',opacity:'Opacity',close:'Close Laban'}
+  }[currentLanguage()];
+  let saved={};
+  try{saved=JSON.parse(localStorage.getItem(labanStorageKey)||'{}')??{};}catch{}
+  const value=(key,fallback)=>Number.isFinite(saved[key])?saved[key]:fallback;
+  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+  let x=value('x',20),y=value('y',40),w=value('w',480),h=value('h',560);
+  let opacity=clamp(value('opacity',100),20,100);
+  const panel=make('section',{class:'laban-panel',role:'dialog','aria-label':labels.partition});
+  const apply=()=>Object.assign(panel.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px',opacity:String(opacity/100)});
+  const fit=()=>{
+    w=clamp(w,labanMinSize,innerWidth);
+    h=clamp(h,labanMinSize,innerHeight);
+    x=clamp(x,0,innerWidth-w);
+    y=clamp(y,0,innerHeight-h);
+    apply();
+  };
+  const save=()=>{
+    try{localStorage.setItem(labanStorageKey,JSON.stringify({x,y,w,h,opacity}));}catch{}
+  };
+  const select=make('select',{'aria-label':labels.partition},
+    labanDances.map(([text],index)=>make('option',{value:String(index),text})));
+  select.value=String(selection);
+  const range=make('input',{type:'range',min:20,max:100,value:opacity,title:labels.opacity,'aria-label':labels.opacity});
+  range.addEventListener('input',()=>{
+    opacity=Number(range.value);
+    apply();
+    save();
+  });
+  const close=button('×',()=>closeLabanWindow(true),{'aria-label':labels.close});
+  const bar=make('div',{class:'laban-bar'},make('strong',{text:'Laban'}),select,range,close);
+  const frame=make('iframe',{class:'laban-frame',title:labels.partition,allow:'autoplay'});
+  panel.append(bar,frame);
+  panel.addEventListener('keydown',event=>{
+    if(event.key==='Escape'){
+      event.preventDefault();
+      closeLabanWindow(true);
+    }
+  });
+
+  const load=()=>{
+    const url=new URL('/danse.html',labanOrigin);
+    url.search=new URLSearchParams({d:labanDances[Number(select.value)][1],integre:'1',lang:currentLanguage()});
+    frame.src=url.href;
+  };
+  select.addEventListener('change',load);
+  const item=track.entry;
+  const active=()=>desk.player===track.key&&(desk.trackId===track.id||track.wasPlaying);
+  let lastSync;
+  const sync=(force=true)=>{
+    if(!track.card.isConnected)return;
+    const selected=active();
+    const position=selected?desk.position(track.key,track.id):undefined;
+    const t=track.pendingSeek?cursorOf(item):position??track.position??cursorOf(item);
+    const playing=selected&&track.wasPlaying&&!desk.paused;
+    const rate=selected?desk.practice?.rate??1:track.options?.rate??1;
+    if(!force&&lastSync&&playing===lastSync.playing&&rate===lastSync.rate&&t>=lastSync.t)return;
+    lastSync={che:'sync',t,playing,rate};
+    frame.contentWindow?.postMessage(lastSync,labanOrigin);
+  };
+  const receive=event=>{
+    if(event.origin!==labanOrigin||event.source!==frame.contentWindow||!event.data)return;
+    const {che,action,t}=event.data;
+    if(che==='pret'){sync();return;}
+    if(che!=='cmd')return;
+    if(action==='play'){
+      if(!active())track.start.click();
+      else if(desk.paused&&!track.pause.disabled)track.pause.click();
+    }else if(action==='pause'){
+      if(active()&&!desk.paused&&!track.pause.disabled)track.pause.click();
+    }else if(action==='seek'&&Number.isFinite(t))track.seek(t);
+    sync();
+  };
+  const timer=setInterval(sync,250);
+  window.addEventListener('message',receive);
+  window.addEventListener('resize',fit);
+  frame.addEventListener('load',()=>sync());
+  labanSession={id:track.id,key:track.key,sync,selection:()=>select.value,dispose(restoreFocus){
+    clearInterval(timer);
+    window.removeEventListener('message',receive);
+    window.removeEventListener('resize',fit);
+    panel.remove();
+    if(restoreFocus)control.focus({preventScroll:true});
+  }};
+
+  function drag(handle,edge=''){
+    handle.addEventListener('pointerdown',event=>{
+      if(!event.isPrimary||event.button!==0||(!edge&&event.target.closest('input,select,button')))return;
+      event.preventDefault();
+      const {pointerId,clientX,clientY}=event;
+      const left=x,top=y,right=x+w,bottom=y+h;
+      handle.setPointerCapture(pointerId);
+      const move=event=>{
+        if(event.pointerId!==pointerId)return;
+        const dx=event.clientX-clientX,dy=event.clientY-clientY;
+        if(!edge){
+          x=clamp(left+dx,0,innerWidth-w);
+          y=clamp(top+dy,0,innerHeight-h);
+        }else{
+          if(edge.includes('n')){y=clamp(top+dy,0,bottom-labanMinSize);h=bottom-y;}
+          if(edge.includes('s'))h=clamp(bottom+dy-top,labanMinSize,innerHeight-top);
+          if(edge.includes('w')){x=clamp(left+dx,0,right-labanMinSize);w=right-x;}
+          if(edge.includes('e'))w=clamp(right+dx-left,labanMinSize,innerWidth-left);
+        }
+        apply();
+      };
+      const end=()=>{
+        handle.removeEventListener('pointermove',move);
+        save();
+      };
+      handle.addEventListener('pointermove',move);
+      handle.addEventListener('lostpointercapture',end,{once:true});
+    });
+  }
+  drag(bar);
+  for(const edge of ['n','s','e','w','ne','nw','se','sw']){
+    const handle=make('div',{class:'laban-grip',dataset:{edge},'aria-hidden':'true'});
+    panel.append(handle);
+    drag(handle,edge);
+  }
+  fit();
+  load();
+  document.body.append(panel);
+  if(focus)select.focus({preventScroll:true});
 }
 
 function setKineticDiagram(track,enabled,resource) {
