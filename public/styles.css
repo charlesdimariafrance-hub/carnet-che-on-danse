@@ -987,8 +987,8 @@ dialog:has(.access-roster){width:min(1480px,calc(100% - 1rem))}
   grid-template-columns: var(--laban-grip) minmax(0, 1fr) var(--laban-grip);
   grid-template-rows: var(--laban-grip) auto minmax(0, 1fr) var(--laban-grip);
   grid-template-areas: "nw n ne" "w bar e" "w frame e" "sw s se";
-  min-width: 220px;
-  min-height: 220px;
+  min-width: 260px;
+  min-height: 260px;
   box-sizing: border-box;
   overflow: hidden;
   background: #eaeef3;
@@ -1008,9 +1008,11 @@ dialog:has(.access-roster){width:min(1480px,calc(100% - 1rem))}
   touch-action: none;
   user-select: none;
 }
-.laban-panel .laban-bar select {
-  flex: 1 1 8rem;
-  width: auto;
+.laban-panel .laban-bar strong {
+  flex: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
 }
 .laban-panel .laban-bar input[type=range] {
   width: 65px;
@@ -1028,13 +1030,14 @@ dialog:has(.access-roster){width:min(1480px,calc(100% - 1rem))}
   border: 0;
   background: transparent;
 }
-.laban-grip {
+.laban-grip, .laban-move-grip {
   display: grid;
   place-items: center;
   touch-action: none;
   background: #d9e1ec;
 }
-.laban-grip:hover, .laban-grip:active { background: #b6c7dc; }
+.laban-grip:hover, .laban-grip:active,
+.laban-move-grip:hover, .laban-move-grip:active { background: #b6c7dc; }
 .laban-grip::before {
   content: "";
   width: 8px;
@@ -1048,10 +1051,24 @@ dialog:has(.access-roster){width:min(1480px,calc(100% - 1rem))}
 .laban-grip[data-edge=s] { grid-area: s; cursor: ns-resize; }
 .laban-grip[data-edge=e] { grid-area: e; cursor: ew-resize; }
 .laban-grip[data-edge=w] { grid-area: w; cursor: ew-resize; }
+.laban-grip:is([data-edge=e],[data-edge=w]) { margin-block: var(--laban-grip); }
 .laban-grip[data-edge=ne] { grid-area: ne; cursor: nesw-resize; }
 .laban-grip[data-edge=sw] { grid-area: sw; cursor: nesw-resize; }
 .laban-grip[data-edge=nw] { grid-area: nw; cursor: nwse-resize; }
 .laban-grip[data-edge=se] { grid-area: se; cursor: nwse-resize; }
+.laban-move-grip {
+  height: var(--laban-grip);
+  color: #233e5e;
+  background: #becdde;
+  cursor: move;
+  font-size: 13px;
+  line-height: 1;
+  user-select: none;
+}
+.laban-move-grip:is([data-corner=nw],[data-corner=sw]) { grid-area: w; }
+.laban-move-grip:is([data-corner=ne],[data-corner=se]) { grid-area: e; }
+.laban-move-grip:is([data-corner=nw],[data-corner=ne]) { align-self: start; }
+.laban-move-grip:is([data-corner=sw],[data-corner=se]) { align-self: end; }
 @media (pointer: coarse), (max-width: 600px) {
   .laban-panel { --laban-grip: 24px; }
 }
