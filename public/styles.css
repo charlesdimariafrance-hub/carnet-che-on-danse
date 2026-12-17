@@ -985,19 +985,19 @@ dialog:has(.access-roster){width:min(1480px,calc(100% - 1rem))}
   z-index: 2147483000;
   display: grid;
   grid-template-columns: var(--laban-grip) minmax(0, 1fr) var(--laban-grip);
-  grid-template-rows: var(--laban-grip) 24px minmax(0, 1fr) var(--laban-grip);
-  grid-template-areas: "nw n ne" "w bar e" "w frame e" "sw s se";
+  grid-template-rows: var(--laban-grip) minmax(0, 1fr) var(--laban-grip);
+  grid-template-areas: "nw n ne" "w surface e" "sw s se";
   min-width: 260px;
   min-height: 260px;
-  box-sizing: border-box;
-  overflow: hidden;
-  background: #eaeef3;
   color: #162334;
-  border-radius: 8px;
+}
+.laban-panel .laban-surface {
+  grid-area: surface;
+  display: grid;
+  grid-template-rows: 20px minmax(0, 1fr);
   box-shadow: 0 5px 24px #0005;
 }
 .laban-panel .laban-bar {
-  grid-area: bar;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -1014,33 +1014,31 @@ dialog:has(.access-roster){width:min(1480px,calc(100% - 1rem))}
   margin: 0;
 }
 .laban-panel .laban-bar button {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 16px;
   min-height: 0;
   padding: 0;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1;
 }
 .laban-panel .laban-bar :focus-visible {
   outline-offset: 0;
 }
 .laban-panel .laban-frame {
-  grid-area: frame;
   display: block;
   width: 100%;
   height: 100%;
   border: 0;
   margin: 0;
+  padding: 0;
   background: transparent;
 }
 .laban-grip, .laban-move-grip {
   display: grid;
   place-items: center;
   touch-action: none;
-  background: #d9e1ec;
 }
-.laban-grip:hover, .laban-grip:active,
-.laban-move-grip:hover, .laban-move-grip:active { background: #b6c7dc; }
+.laban-grip:hover::before, .laban-grip:active::before { background: #233e5e; }
 .laban-grip::before {
   content: "";
   width: 8px;
@@ -1068,6 +1066,7 @@ dialog:has(.access-roster){width:min(1480px,calc(100% - 1rem))}
   line-height: 1;
   user-select: none;
 }
+.laban-move-grip:hover, .laban-move-grip:active { background: #b6c7dc; }
 .laban-move-grip:is([data-corner=nw],[data-corner=sw]) { grid-area: w; }
 .laban-move-grip:is([data-corner=ne],[data-corner=se]) { grid-area: e; }
 .laban-move-grip:is([data-corner=nw],[data-corner=ne]) { align-self: start; }

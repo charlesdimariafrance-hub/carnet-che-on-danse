@@ -1972,7 +1972,7 @@ function openLabanWindow(track,control,danceId,focus=false){
   const url=new URL(labanComparer);
   url.search=new URLSearchParams({lang,sel:danceId});
   const frame=make('iframe',{class:'laban-frame',title:labels.partition,allow:'autoplay',src:url.href});
-  panel.append(bar,frame);
+  panel.append(make('div',{class:'laban-surface'},bar,frame));
   panel.addEventListener('keydown',event=>{
     if(event.key==='Escape'){
       event.preventDefault();
