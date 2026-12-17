@@ -985,7 +985,7 @@ dialog:has(.access-roster){width:min(1480px,calc(100% - 1rem))}
   z-index: 2147483000;
   display: grid;
   grid-template-columns: var(--laban-grip) minmax(0, 1fr) var(--laban-grip);
-  grid-template-rows: var(--laban-grip) auto minmax(0, 1fr) var(--laban-grip);
+  grid-template-rows: var(--laban-grip) 24px minmax(0, 1fr) var(--laban-grip);
   grid-template-areas: "nw n ne" "w bar e" "w frame e" "sw s se";
   min-width: 260px;
   min-height: 260px;
@@ -999,35 +999,38 @@ dialog:has(.access-roster){width:min(1480px,calc(100% - 1rem))}
 .laban-panel .laban-bar {
   grid-area: bar;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 6px;
-  padding: 6px;
+  padding-inline: 6px;
   background: #f5f7fa;
   cursor: move;
   touch-action: none;
   user-select: none;
 }
-.laban-panel .laban-bar strong {
-  flex: 1;
-  align-self: stretch;
-  display: flex;
-  align-items: center;
-}
 .laban-panel .laban-bar input[type=range] {
-  width: 65px;
+  width: 64px;
+  height: 16px;
   margin: 0;
 }
 .laban-panel .laban-bar button {
-  min-height: 32px;
-  padding: 0 9px;
-  margin-left: auto;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1;
+}
+.laban-panel .laban-bar :focus-visible {
+  outline-offset: 0;
 }
 .laban-panel .laban-frame {
   grid-area: frame;
+  display: block;
   width: 100%;
   height: 100%;
   border: 0;
+  margin: 0;
   background: transparent;
 }
 .laban-grip, .laban-move-grip {

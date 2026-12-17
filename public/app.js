@@ -1968,7 +1968,7 @@ function openLabanWindow(track,control,danceId,focus=false){
     save();
   });
   const close=button('×',()=>closeLabanWindow(true),{'aria-label':labels.close});
-  const bar=make('div',{class:'laban-bar'},make('strong',{text:'Laban'}),range,close);
+  const bar=make('div',{class:'laban-bar'},range,close);
   const url=new URL(labanComparer);
   url.search=new URLSearchParams({lang,sel:danceId});
   const frame=make('iframe',{class:'laban-frame',title:labels.partition,allow:'autoplay',src:url.href});
