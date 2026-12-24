@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeCourse} from '../lib/data.mjs';
+import {cuesOf,lyricsOf,packCourse,packCues,packWords,sungWord,textOf,toResources,unpackCourse,wordsFrom} from '../public/lyrics.js';
+import {danceBeat,danceTime,noelDances,noelDancesFor,noelDiagram,noelTextFor} from '../public/noel-danses.js';
+
+let n=0;const uid=()=>'id-'+(++n);
+test('les paroles et les repères traversent le serveur sans perte',()=>{
+  const words=wordsFrom(Array.from({length:60},(_,i)=>'l’été déjà là mot'+i).join('\n'));
+  words.forEach((word,i)=>{word.start=i*.37;});
+  words[3].end=2;
+  const asset='a'.repeat(64);
+  const course={id:'c',title:'Noël',date:'2026-12-25',players:{students:[{id:'t',asset,
+    resources:[...toResources('lyrics',packWords(words),uid),...toResources('cues',packCues([1.5,20.25]),uid)]}],show:[]}};
+  const back=unpackCourse(normalizeCourse(JSON.parse(JSON.stringify(packCourse(course))),{[asset]:{id:asset,kind:'audio',duration:200}}));
+  const entry=back.players.students[0];
+  assert.equal(textOf(lyricsOf(entry)),textOf(words));
+  assert.equal(lyricsOf(entry)[3].end,2);
+  assert.equal(lyricsOf(entry).at(-1).start,Math.round(words.at(-1).start*100)/100);
+  assert.deepEqual(cuesOf(entry),[1.5,20.25]);
+  assert.ok(entry.resources.length>3);
+});
+test('corriger un mot garde les repères des autres',()=>{
+  const words=wordsFrom('un deux trois\nquatre');
+  words.forEach((word,i)=>{word.start=i;});
+  assert.deepEqual(wordsFrom('un DEUX trois\nquatre',words).map(word=>word.start),[0,null,2,3]);
+});
+test('le mot chanté suit aussi un retour en arrière',()=>{
+  const words=wordsFrom('a b');words[0].start=1;words[0].end=2;words[1].start=5;
+  assert.deepEqual([.5,1.5,3,5.1,1.2,20].map(time=>sungWord(words,time).index),[-1,0,-1,1,0,-1]);
+});
+test('les repères de chaque musique commandent la même danse',()=>{
+  assert.equal(danceBeat(15,32,[10,20,34],120),16);
+  assert.equal(danceBeat(27,32,[10,20,34],120),48);
+  assert.equal(danceBeat(2,32,[10,20],120),0);
+  for(const beat of [0,7,40,100])assert.ok(Math.abs(danceBeat(danceTime(beat,32,[10,20,34],120),32,[10,20,34],120)-beat)<1e-6);
+  assert.deepEqual(noelDancesFor('Cercle Circassien 2').map(d=>d.id),['cercle']);
+  assert.deepEqual(noelDancesFor('Cailloux blancs').map(d=>d.id),['chapelloise']);
+  assert.deepEqual(noelDancesFor('Branle de l’Official').map(d=>d.id),['official']);
+  assert.deepEqual(noelDancesFor('Pavane'),[]);
+});
+test('les danseurs se déplacent sans saut et restent dans la fenêtre',()=>{
+  for(const dance of noelDances){
+    const diagram=noelDiagram(dance,{bpm:60,end:600},key=>key);
+    let previous;
+    for(let time=0;time<dance.beats*7;time+=.02){
+      const now=diagram.dancers.map(node=>diagram.position(node,time));
+      now.forEach((p,i)=>{
+        assert.ok(p.x>3&&p.x<97&&p.y>3&&p.y<97);
+        if(previous)assert.ok(Math.hypot(p.x-previous[i].x,p.y-previous[i].y)<1,dance.id+' '+time);
+      });
+      previous=now;
+    }
+    assert.ok(diagram.figures.length>=(dance.figures??dance.sections.flat()).length);
+  }
+});
+test('le texte de Rameau est proposé avec les reprises du chœur, et tient dans les liens',()=>{
+  const text=noelTextFor('Forêts paisibles – Rameau');
+  assert.equal(text.split('Forêts paisibles').length-1,4);
+  assert.equal(noelTextFor('Pavane'),'');
+  const words=wordsFrom(text);
+  words.forEach((word,i)=>{word.start=i*1.5;word.end=i*1.5+1;});
+  const entry={resources:toResources('lyrics',packWords(words),uid)};
+  assert.equal(textOf(lyricsOf(entry)),text);
+});

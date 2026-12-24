@@ -1,11 +1,13 @@
-import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=voix-figures';
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=visite-partagee';
+import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=noel1';
+import {cuesOf, isHiddenKind, lyricsOf, openLyricsPanel, packCues, packWords, toResources, wordsFrom} from './lyrics.js?v=noel1';
+import {noelDancesFor, noelDiagram, noelTextFor} from './noel-danses.js?v=noel1';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=noel1';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
 import {coursePart,courseFields,practiceFields,resourceKindFields,courseWithEdit,visiblePracticeLoop} from './course-edits.js?v=apply1';
 import {coursesByMonth} from './course-menu.js?v=course-menu1';
 import {audioDownloadList,buildAudioZip,downloadStem} from './audio-zip.js?v=course-zip1';
 import {markColors, practiceRange, trackBarSlots} from './practice.js?v=compact1';
-import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=pdf-pavane';
+import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=noel1';
 
 import { mapOrigin } from './map-origin.js?v=rythme';
 import { mountHero } from './hero.js?v=rythme';
@@ -44,6 +46,8 @@ let openedSlide=null, modalURLs=new Set(), pageURLs=new Set(), paintFrame=0;
 let pdfPreviewRequest=null;
 let controls=new Map(), statusFields=new Map();
 let kineticSession=null;
+let lyricsSession=null;
+const lyricsDrafts=new Map();
 const cursors=new Map(), waveforms=new Map(), analysis=new Map(), practiceOptions=new Map(), playbackOptions={
   students:{enabled:false,audible:true},show:{enabled:false,audible:true}
 };
@@ -411,10 +415,30 @@ const labanBranlesPdf={
   kind:'pdf',
   url:new URL('./laban/branles-renaissance-appuis-laban.pdf',import.meta.url).href
 };
+/* Textes d'époque recomposés, proposés avec leur danse dans le cours du 25 décembre 2026. */
+const noelBooks={
+  official:[
+    ['Arbeau · caractères anciens','arbeau/arbeau-official-caracteres-anciens.pdf'],
+    ['Arbeau · français d’aujourd’hui','arbeau/arbeau-official-francais.pdf']],
+  contredanse:[
+    ['Les Sauvages · caractères anciens','rameau/sauvages-caracteres-anciens.pdf'],
+    ['Les Sauvages · français d’aujourd’hui','rameau/sauvages-francais.pdf']]
+};
+function booksFor(item){
+  return builtInDiagrams(item).flatMap(({dance})=>noelBooks[dance.id]??[])
+    .map(([name,file])=>({title:t(name),kind:'pdf',url:new URL('./'+file,import.meta.url).href}));
+}
 function hasLabanBranles(item){
   const name=[item.title,state.assets[item.asset]?.name].filter(Boolean).join(' ')
     .normalize('NFD').replace(/\p{Diacritic}/gu,'');
   return /\borchesographie\b|\bbran(?:s)?le\s+d['’\s]+avignon(?:e[sz])?\b/i.test(name);
+}
+
+/* Diagrammes de la classe de Noël : seulement dans le cours du 25 décembre 2026. */
+function builtInDiagrams(item){
+  if(course()?.date!=='2026-12-25')return [];
+  return noelDancesFor([item.title,state.assets[item.asset]?.name].filter(Boolean).join(' '))
+    .map(dance=>({kind:'diagram',title:t(dance.title),url:'',asset:'',dance}));
 }
 
 const trackResourceGroups={
@@ -450,7 +474,8 @@ function trackResources(item,kind,track,message='') {
     content.append(edit,status);
   }
   if(!isAdmin()&&message)content.append(quiet(message));
-  const available=kind==='pdf'&&hasLabanBranles(item)?[...resources,labanBranlesPdf]:resources;
+  const available=kind==='pdf'?[...resources,...booksFor(item),...(hasLabanBranles(item)?[labanBranlesPdf]:[])]:
+    kind==='diagram'?[...resources,...builtInDiagrams(item)]:resources;
   if(!available.length){
     content.append(quiet(group.empty));
     return;
@@ -465,8 +490,8 @@ function trackResources(item,kind,track,message='') {
     // Replace the preview node so earlier downloads can't display after switching.
     const panel=make('div');
     viewer.replaceChildren(panel);
-    void fillResource(resource,panel);
-    if(kind==='diagram'&&track&&canSyncDiagram(resource,state.assets)){
+    if(!resource.dance)void fillResource(resource,panel);
+    if(kind==='diagram'&&track&&(resource.dance||canSyncDiagram(resource,state.assets))){
       viewer.append(button(t('Ouvrir le diagramme avec le Player'),()=>{
         // Let the dialog finish closing before focusing the floating panel.
         modal.addEventListener('close',()=>setKineticDiagram(track,true,resource),{once:true});
@@ -474,8 +499,8 @@ function trackResources(item,kind,track,message='') {
       }));
     }
   }
-  if(kind==='diagram'&&resources.length===1){
-    const name=resources[0].title;
+  if(kind==='diagram'&&available.length===1){
+    const name=available[0].title;
     if(name)content.append(quiet(name));
   }else{
     choices.append(...buttons);
@@ -1892,6 +1917,10 @@ function renderTrack(key,list,item,index,editing) {
       .map(([kind,{label}])=>button(label,()=>trackResources(item,kind,u),{'aria-haspopup':'dialog'})));
   const diagramCheck=check(t('Diagramme synchronisé'),false,enabled=>setKineticDiagram(u,enabled));
   u.diagramToggle=diagramCheck.querySelector('input');
+  if(teacher||lyricsOf(item).length){
+    const lyrics=button(t('Paroles'),()=>openLyrics(u,lyrics));
+    resourceButtons.append(lyrics);
+  }
   resourceButtons.append(diagramCheck);
   card.append(...[rowTitle,make('div',{class:'plot practice-plot'},canvas,loopBand,line),
     make('div',{class:'tools practice-transport'},start,pause,time,u.bpmButton,view,note),
@@ -2050,10 +2079,53 @@ function closeKineticDiagram() {
   }
 }
 
+function trackTransport(track) {
+  const active=()=>desk.player===track.key&&(desk.trackId===track.id||track.wasPlaying);
+  return {
+    state(){
+      if(!track.card.isConnected)return null;
+      const playing=active()&&!desk.paused;
+      const time=track.pendingSeek?cursorOf(track.entry):desk.position(track.key,track.id)??track.position??cursorOf(track.entry);
+      return {playing,time,rate:track.options?.rate||1,disabled:active()?track.pause.disabled:track.start.disabled};
+    },
+    toggle(){
+      if(active()&&!track.pause.disabled)track.pause.click();
+      else if(!active())track.start.click();
+    },
+    seek(time){track.seek(time);}
+  };
+}
+
+function openLyrics(track,control) {
+  lyricsSession?.destroy();
+  const {entry}=track;
+  let words=(isAdmin()&&lyricsDrafts.get(entry.id))||lyricsOf(entry);
+  // Texte proposé au professeur seulement, tant que rien n'est enregistré.
+  if(!words.length&&isAdmin()&&course()?.date==='2026-12-25')
+    words=wordsFrom(noelTextFor([entry.title,state.assets[entry.asset]?.name].filter(Boolean).join(' ')));
+  lyricsSession=openLyricsPanel({
+    words,
+    transport:trackTransport(track),make,button,t,clock,title:itemTitle(entry),
+    save:isAdmin()?async(words,report)=>{
+      let rows;
+      try{rows=words.length?toResources('lyrics',packWords(words),uid):[];}
+      catch(error){report(t(error.message));return false;}
+      const saved=await applyCoursePart(track,resourceKindFields('lyrics'),rows,report);
+      if(saved)lyricsDrafts.delete(entry.id);
+      return saved;
+    }:null,
+    onChange:words=>lyricsDrafts.set(entry.id,words),
+    onClose(restoreFocus){
+      lyricsSession=null;
+      if(restoreFocus&&control.isConnected)control.focus({preventScroll:true});
+    }
+  });
+}
+
 async function syncKineticDiagram(track,selectedResource) {
   closeKineticDiagram();
   track.diagramToggle.checked=true;
-  const source=selectedResource??track.entry.resources.find(item=>canSyncDiagram(item,state.assets));
+  const source=selectedResource??track.entry.resources.find(item=>canSyncDiagram(item,state.assets))??builtInDiagrams(track.entry)[0];
   if(!source){
     track.diagramToggle.checked=false;
     trackResources(track.entry,'diagram',track,t('Joins le fichier JSON du diagramme pour le synchroniser.'));
@@ -2063,23 +2135,15 @@ async function syncKineticDiagram(track,selectedResource) {
   const session={track,controller};
   kineticSession=session;
   try{
-    const diagram=await loadDiagram(source,(id,signal)=>client.asset(id,signal),controller.signal);
+    const practice=track.entry.practice??{};
+    const diagram=source.dance?noelDiagram(source.dance,{cues:cuesOf(track.entry),bpm:practice.bpm,
+      phase:practice.phase??track.entry.start??0,end:trackDuration(track.entry)},t):
+      await loadDiagram(source,(id,signal)=>client.asset(id,signal),controller.signal);
     if(kineticSession!==session||!track.card.isConnected)return;
-    const active=()=>desk.player===track.key&&(desk.trackId===track.id||track.wasPlaying);
     session.panel=openKineticPanel({diagram,make,button,t,clock,title:source.title||diagram.name,trackTitle:itemTitle(track.entry),
-      transport:{
-        state(){
-          if(!track.card.isConnected)return null;
-          const playing=active()&&!desk.paused;
-          const time=track.pendingSeek?cursorOf(track.entry):desk.position(track.key,track.id)??track.position??cursorOf(track.entry);
-          return {playing,time,rate:track.options?.rate||1,disabled:active()?track.pause.disabled:track.start.disabled};
-        },
-        toggle(){
-          if(active()&&!track.pause.disabled)track.pause.click();
-          else if(!active())track.start.click();
-        },
-        seek(time){track.seek(time);}
-      },
+      transport:trackTransport(track),
+      saveCues:source.dance&&isAdmin()?(cues,report)=>applyCoursePart(track,resourceKindFields('cues'),
+        cues.length?toResources('cues',packCues(cues),uid):[],report):null,
       onClose(restoreFocus){
         if(kineticSession!==session)return;
         kineticSession=null;
@@ -2375,6 +2439,7 @@ function resourceEditor(list,fixedKind=null,report=notify) {
   const box=make('div');
   const renderRows=()=>{
     box.replaceChildren(...list.map((r,index)=>{
+      if(isHiddenKind(r.kind))return '';
       const inlineTitle=textField(t('Titre'),r.title,value=>r.title=value,{maxLength:160});
       const type=fixedKind?null:label(t('Type'),make('select',{onchange:e=>{
         r.kind=e.target.value;

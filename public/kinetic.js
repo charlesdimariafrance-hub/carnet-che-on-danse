@@ -128,6 +128,7 @@ function keyPosition(node,time) {
 }
 
 export function dancerPosition(diagram,node,time) {
+  if(diagram.position)return diagram.position(node,time);
   const parent=diagram.nodes.get(node.parent);
   if(node.keys.length||!parent)return keyPosition(node,time);
   const position=keyPosition(parent,time);
@@ -199,7 +200,7 @@ function bindPointer(handle,move) {
   });
 }
 
-export function openKineticPanel({diagram,transport,make,button,t,clock,title,trackTitle='',onClose}) {
+export function openKineticPanel({diagram,transport,make,button,t,clock,title,trackTitle='',saveCues,onClose}) {
   const panel=make('section',{class:diagram.page?'kinetic-window kinetic-window-embedded':'kinetic-window',
     'aria-label':t('Diagramme cinétique synchronisé')});
   const move=button(title||diagram.name,()=>{},{
@@ -301,7 +302,25 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,tr
     make('div',{class:'kinetic-footer'},play,elapsed,make('label',{},
       make('span',{class:'kinetic-opacity-label',text:t('Opacité du diagramme')}),opacity,opacityValue)),
     page?make('label',{class:'kinetic-voice',title:voiceLabel},
-      make('span',{text:voiceLabel}),voiceSlider,voiceValue):null);
+      make('span',{text:voiceLabel}),voiceSlider,voiceValue):'');
+  if(saveCues&&diagram.setCues){
+    const cueStatus=make('output');
+    const update=cues=>{
+      setFigures(diagram.setCues(cues));
+      lastTime=NaN;
+      cueStatus.textContent=diagram.cues.length?diagram.cues.length+' '+t('reprises calées'):t('Tempo estimé : cale le début de chaque reprise.');
+    };
+    panel.append(make('div',{class:'kinetic-cues'},
+      button(t('Début d’une reprise'),()=>update([...diagram.cues,transport.state()?.time??0])),
+      button(t('Annuler'),()=>update(diagram.cues.slice(0,-1))),
+      button(t('Enregistrer les repères'),async event=>{
+        const control=event.currentTarget;
+        control.disabled=true;
+        try{await saveCues([...diagram.cues],message=>{cueStatus.textContent=message;});}
+        finally{control.disabled=false;}
+      },{class:'primary'}),cueStatus));
+    cueStatus.textContent=diagram.cues.length?diagram.cues.length+' '+t('reprises calées'):t('Tempo estimé : cale le début de chaque reprise.');
+  }
   const windowWidth=()=>document.documentElement.clientWidth;
   const windowHeight=()=>window.innerHeight;
   const fullMobileStage=page&&windowWidth()<=600;
