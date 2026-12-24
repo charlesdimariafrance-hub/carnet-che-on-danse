@@ -8,8 +8,6 @@ const at=(a,r,f)=>({x:Math.cos(a)*r,y:Math.sin(a)*r,f});
 const mix=(p,q,k)=>({x:p.x+(q.x-p.x)*k,y:p.y+(q.y-p.y)*k,f:k<.5?p.f:q.f});
 /* Vu d'en haut : angle croissant = sens horaire = vers la gauche d'un danseur face au centre. */
 const poses={
-official(b,c){const s=TAU/12,sh=seq(b,[[0,0],[4,.8],[8,0],[12,.8],[16,0]])+[0,1,2,3,4,5].reduce((v,i)=>v+.4*ramp(b,16+2*i,18+2*i),0),k=ramp(b,28,31);
- return Array.from({length:12},(_,i)=>{const B=i%2===0,a=(i+sh+c*2.4+(B?2*c+2*k:0))*s;return{...at(a,B?1-.3*Math.sin(Math.PI*k):1,a+Math.PI),r:B?'B':'A',h:b<30}})},
 chapelloise(b,c){const s=TAU/8,tr=-.55*(b<8?b/8:b<16?(16-b)/8:0),gap=b<16?.14:seq(b,[[16,.14],[18,.095],[20,.14],[24,.14],[26,.095],[28,.14]]),sw=ramp(b,20,24)*(1-ramp(b,28,32)),e=ramp(b,28,32),pass=Math.sin(Math.PI*ramp(b,20,24))*.13;
  return Array.from({length:16},(_,i)=>{const A=i%2===0,n=i>>1,a=n*s+tr+(A?-1:1)*(c+e)*s/2+(A?pass:-pass),r=.88+(A?-1:1)*gap*(1-2*sw),ccw=a-Math.PI/2;
  let f=b<4||(b>=12&&b<16)||b>31?ccw:b<16?ccw+Math.PI:((A?1:0)^(b>=22?1:0))?a:a+Math.PI;return{...at(a,r,f),r:A?'A':'B'}})},
@@ -55,11 +53,37 @@ poses.contredanse=(b,c)=>{
 const refrainDanse=[[0,'Refrain · deux couples face à face avancent et reculent'],[8,'Les deux autres couples avancent et reculent'],
   [16,'Tour des deux mains avec son partenaire'],[24,'Tour dans l’autre sens']];
 
+/* Branle de l'Official : doubles et simples communs aux deux versions, puis la cadence (temps 28 à 32).
+   B est à la droite de A. Sans changement : B saute sur place, A se tourne vers sa droite (Arbeau).
+   Avec changement : face à face, A passe par l'extérieur (sens inverse des aiguilles d'une montre),
+   B par l'intérieur (sens des aiguilles), puis A rouvre les bras vers le B suivant. */
+const official=change=>(b,c)=>{
+  const slot=TAU/12,travel=c*2.4+seq(b,[[0,0],[4,.8],[8,0],[12,.8],[16,0]])+
+    [0,1,2,3,4,5].reduce((sum,i)=>sum+.4*ramp(b,16+2*i,18+2*i),0);
+  const crossing=ramp(b,28,31),swell=Math.sin(Math.PI*crossing);
+  const dancers=Array.from({length:12},(_,i)=>{
+    const B=i%2===0,way=B?1:-1,a=(i+travel+(change?way*(c+crossing):0))*slot;
+    return {...at(a,1+(change?(B?-.27:.13):(B?-.1:0))*swell,a+Math.PI),r:B?'B':'A'};
+  });
+  const turned=ramp(b,27.5,28.5)*(1-ramp(b,31,32));
+  return dancers.map((dancer,i)=>{
+    const partner=dancers[i%2?i-1:i+1];
+    const toward=Math.atan2(partner.y-dancer.y,partner.x-dancer.x);
+    return {...dancer,f:face(dancer.f,toward,turned*(change||dancer.r==='A'?1:0))};
+  });
+};
+poses.official=official(false);
+poses['official-changement']=official(true);
+
 /* Une danse peut avoir plusieurs séquences : ajouter une ligne avec le même « match » suffit. */
 export const noelDances=[
-  {id:'official',title:"Branle de l'Official",match:/\bofficial|\bofficiel|ding\s*dong/,beats:32,bpm:120,figures:[
+  {id:'official',title:"Official · chacun garde sa place (Arbeau)",match:/\bofficial|\bofficiel|ding\s*dong/,beats:32,bpm:120,figures:[
     [0,'Double à gauche, double à droite'],[8,'Double à gauche, double à droite'],[16,'Six simples à gauche'],
-    [28,'Pied en l’air gauche, droit, pieds joints, pause : A fait sauter B']]},
+    [28,'Pied en l’air gauche, droit, pieds joints : A soutient B, qui saute sur place']]},
+  {id:'official-changement',title:"Official · avec changement de voisin",match:/\bofficial|\bofficiel|ding\s*dong/,beats:32,bpm:120,figures:[
+    [0,'Double à gauche, double à droite'],[8,'Double à gauche, double à droite'],[16,'Six simples à gauche'],
+    [28,'Pied en l’air gauche, droit, petit saut : A passe dehors, B dedans, face à face'],
+    [31,'A rouvre les bras et prend la main du B suivant']]},
   {id:'cercle',title:'Cercle circassien',match:/circassi/,beats:64,bpm:116,figures:[
     [0,'Tous au centre et retour, deux fois'],[16,'B au centre et retour'],[24,'A au centre, puis vers le B de gauche'],
     [32,'Tourner à deux'],[48,'Promenade, B à l’extérieur'],[61,'Reformer le cercle']]},

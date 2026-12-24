@@ -36,7 +36,7 @@ test('les repères de chaque musique commandent la même danse',()=>{
   for(const beat of [0,7,40,100])assert.ok(Math.abs(danceBeat(danceTime(beat,32,[10,20,34],120),32,[10,20,34],120)-beat)<1e-6);
   assert.deepEqual(noelDancesFor('Cercle Circassien 2').map(d=>d.id),['cercle']);
   assert.deepEqual(noelDancesFor('Cailloux blancs').map(d=>d.id),['chapelloise']);
-  assert.deepEqual(noelDancesFor('Branle de l’Official').map(d=>d.id),['official']);
+  assert.deepEqual(noelDancesFor('Branle de l’Official').map(d=>d.id),['official','official-changement']);
   assert.deepEqual(noelDancesFor('Pavane'),[]);
 });
 test('les danseurs se déplacent sans saut et restent dans la fenêtre',()=>{
@@ -62,4 +62,19 @@ test('le texte de Rameau est proposé avec les reprises du chœur, et tient dans
   words.forEach((word,i)=>{word.start=i*1.5;word.end=i*1.5+1;});
   const entry={resources:toResources('lyrics',packWords(words),uid)};
   assert.equal(textOf(lyricsOf(entry)),text);
+});
+test('Official avec changement : A recule d’une place, B avance, et A trouve un nouveau B à sa droite',()=>{
+  const [fixed,change]=noelDancesFor('Official').map(dance=>noelDiagram(dance,{bpm:60,end:400},key=>key));
+  const right=(diagram,index,time)=>{
+    const angle=node=>{const p=diagram.position(node,time);return Math.atan2(p.y-50,p.x-50);};
+    const own=angle(diagram.dancers[index]);
+    return diagram.dancers.filter((_,i)=>i!==index).map(node=>({node,gap:(own-angle(node)+Math.PI*4)%(Math.PI*2)}))
+      .sort((a,b)=>a.gap-b.gap)[0].node;
+  };
+  assert.equal(right(fixed,1,1).index,right(fixed,1,33).index);
+  assert.equal(right(change,1,1).index,0);
+  assert.equal(right(change,1,33).index,10);
+  assert.equal(right(change,1,33).label,'B');
+  const middle=change.position(change.dancers[1],29.5),inside=change.position(change.dancers[0],29.5);
+  assert.ok(Math.hypot(middle.x-50,middle.y-50)>39&&Math.hypot(inside.x-50,inside.y-50)<39);
 });
