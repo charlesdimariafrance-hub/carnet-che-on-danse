@@ -1,4 +1,8 @@
 const messages = {
+  "Rond de trois pas": ["Ronda de tres pasos", "Three-step round"],
+  "Déjà calé sur cette musique.": ["Ya sincronizado con esta música.", "Already timed to this music."],
+  "Couplet · six va-et-vient : côté, croisé, côté, joint, à droite puis à gauche": ["Copla · seis idas y vueltas: costado, cruzado, costado, junto, a la derecha y a la izquierda", "Verse · six times right and left: side, cross, side, close"],
+  "Refrain · huit pas marchés à droite, les mains se lèvent": ["Estribillo · ocho pasos caminados a la derecha, las manos suben", "Refrain · eight walking steps right, hands rising"],
   "Official · chacun garde sa place (Arbeau)": ["Official · cada persona conserva su lugar (Arbeau)", "Official · everyone keeps their place (Arbeau)"],
   "Official · avec changement de voisin": ["Official · con cambio de la persona de al lado", "Official · with change of neighbour"],
   "Pied en l’air gauche, droit, pieds joints : A soutient B, qui saute sur place": ["Pie izquierdo en el aire, derecho, pies juntos: A sostiene a B, que salta en el lugar", "Left foot in the air, right, feet together: A supports B, who jumps on the spot"],

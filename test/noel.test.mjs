@@ -78,3 +78,22 @@ test('Official avec changement : A recule d’une place, B avance, et A trouve u
   const middle=change.position(change.dancers[1],29.5),inside=change.position(change.dancers[0],29.5);
   assert.ok(Math.hypot(middle.x-50,middle.y-50)>39&&Math.hypot(inside.x-50,inside.y-50)<39);
 });
+test('le rond de trois pas suit l’enregistrement de Bolbec, pause instrumentale comprise',()=>{
+  const [dance]=noelDancesFor('A Bolbec - Ronde à 3 pas');
+  assert.equal(dance.id,'rond');
+  const diagram=noelDiagram(dance,{end:266.064},key=>key),node=diagram.dancers[0];
+  assert.ok(diagram.timed);
+  const refrains=diagram.figures.filter(figure=>figure.name.startsWith('Refrain')).map(figure=>figure.t);
+  assert.deepEqual(refrains.map(time=>Math.round(time)),[29,54,79,104,129,146,169,192,215,239]);
+  let last;
+  for(let time=0;time<266;time+=.01){
+    const now=diagram.position(node,time);
+    if(last)assert.ok(Math.hypot(now.x-last.x,now.y-last.y)<.6,'saut à '+time);
+    last=now;
+  }
+  const start=diagram.position(node,10.43),after=diagram.position(node,29.29),walked=diagram.position(node,35.4);
+  assert.ok(Math.hypot(start.x-after.x,start.y-after.y)<.5);
+  const angle=p=>Math.atan2(p.y-50,p.x-50),delta=angle(walked)-angle(after);
+  assert.ok(Math.atan2(Math.sin(delta),Math.cos(delta))<-1,'la marche va vers la droite des danseurs');
+  assert.ok(!noelDiagram(dance,{end:100},key=>key).timed);
+});

@@ -75,6 +75,20 @@ const official=change=>(b,c)=>{
 poses.official=official(false);
 poses['official-changement']=official(true);
 
+/* Rond de trois pas : couplet = six va-et-vient de 8 temps (côté, croisé, côté, joint, à droite puis à gauche),
+   refrain = huit pas marchés vers la droite sur 16 temps, mains levées. Le nez regarde un peu vers où l'on va. */
+poses.rond=(b,c)=>{
+  const slot=TAU/12,steps=[[0,0],[1,.3],[2,.5],[3,.8],[4,.8]];
+  const within=b%8,side=within<4?seq(within,steps):.8-seq(within-4,steps);
+  const walk=b<48?0:Math.floor((b-48)/2)*.35+.35*ramp((b-48)%2,0,1.7);
+  const lean=b>=48?.62*ramp(b,48,49)*(1-ramp(b,63,64)):
+    within<4?.4*ramp(within,0,.6)*(1-ramp(within,3.4,4)):-.4*ramp(within,4,4.6)*(1-ramp(within,7.4,8));
+  return Array.from({length:12},(_,i)=>{
+    const a=(i-c*2.8-walk-(b<48?side:0))*slot,inward=a+Math.PI;
+    return {...at(a,1,inward+lean*TAU/4),r:''};
+  });
+};
+
 /* Une danse peut avoir plusieurs séquences : ajouter une ligne avec le même « match » suffit. */
 export const noelDances=[
   {id:'official',title:"Official · chacun garde sa place (Arbeau)",match:/\bofficial|\bofficiel|ding\s*dong/,beats:32,bpm:120,figures:[
@@ -91,6 +105,11 @@ export const noelDances=[
     [0,'Quatre pas en avant, demi-tour'],[4,'Quatre pas à reculons'],[8,'Revenir de la même façon'],
     [16,'Vers l’autre, puis on s’écarte'],[20,'Changer de place'],[24,'Vers l’autre, puis on s’écarte'],
     [28,'B passe sous le bras, A avance']]},
+  {id:'rond',title:'Rond de trois pas',match:/(ronds?|rondes?)\s+(a|de|aux|des)\s+(3|trois)\s+pas|bolbec/,beats:64,bpm:160,figures:[
+    [0,'Couplet · six va-et-vient : côté, croisé, côté, joint, à droite puis à gauche'],[48,'Refrain · huit pas marchés à droite, les mains se lèvent']],
+    recordings:[{duration:266.06,anchors:[[10.43,0],[29.3,48],[35.4,64],[54.3,112],[60.4,128],[79.35,176],[85.47,192],[104.4,240],
+      [110.45,256],[129.35,304],[135.4,320],[144.1,344],[145.9,368,344],[151.7,384],[169.1,432],[174.9,448],[192.3,496],[198.1,512],
+      [215.4,560],[221.25,576],[238.6,624],[244.8,640]]}]},
   {id:'contredanse',title:'Contredanse · première proposition',match:/contredanse|forets? paisibles?|indes galantes|les sauvages/,beats:32,bpm:88,sections:[
     [[0,'Grand rond à gauche'],[16,'Grand rond à droite']],refrainDanse,
     [[0,'Moulinet des B, main droite'],[16,'Moulinet des B, main gauche'],[30,'Retour à sa place']],refrainDanse,
@@ -98,6 +117,23 @@ export const noelDances=[
 ];
 const plain=text=>text.normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/[’]/g,"'").toLowerCase();
 export const noelDancesFor=name=>noelDances.filter(dance=>dance.match.test(plain(name)));
+
+/* Repères déjà relevés pour un enregistrement précis : [seconde, temps de danse].
+   Entre deux repères le temps avance régulièrement ; un saut de temps compte des va-et-vient en moins. */
+const timelineBeat=(anchors,time)=>{
+  if(time<=anchors[0][0])return anchors[0][1];
+  const index=anchors.findIndex(([at])=>at>time);
+  if(index<0)return anchors.at(-1)[1];
+  const [t0,b0]=anchors[index-1],[t1,b1,end=b1]=anchors[index];
+  return Math.min(end-1e-6,b0+(time-t0)/(t1-t0)*(end-b0));
+};
+const timelineTime=(anchors,beat)=>{
+  for(let i=1;i<anchors.length;i++){
+    const [t0,b0]=anchors[i-1],[t1,b1,end=b1]=anchors[i];
+    if(beat>=b0&&beat<end)return t0+(beat-b0)/(end-b0)*(t1-t0);
+  }
+  return null;
+};
 
 /* Position dans la danse, en temps comptés depuis la première reprise. */
 export function danceBeat(time,beats,cues,bpm,phase=0) {
@@ -120,12 +156,15 @@ export function noelDiagram(dance,{cues=[],bpm,phase=0,end=0},t) {
   const tempo=bpm||dance.bpm;
   const pose=poses[dance.id];
   const dancers=pose(0,0).map((dancer,index)=>({id:'d'+index,index,size:3.6,keys:[],
-    label:dancer.r,color:dancer.r==='A'?'#a8262f':'#285d8b'}));
+    label:dancer.r,color:dancer.r!=='B'?'#a8262f':'#285d8b'}));
   let current=[...cues],lastTime=NaN,cached;
+  const recording=dance.recordings?.find(({duration})=>Math.abs(duration-end)<.6)?.anchors;
+  const beatAt=time=>recording&&!current.length?timelineBeat(recording,time):danceBeat(time,dance.beats,current,tempo,phase);
+  const timeAt=beat=>recording&&!current.length?timelineTime(recording,beat):danceTime(beat,dance.beats,current,tempo,phase);
   const diagram={name:dance.title,duration:Infinity,nodes:new Map(dancers.map(node=>[node.id,node])),dancers,figures:[],
     position(node,time){
       if(time!==lastTime){
-        const beat=danceBeat(time,dance.beats,current,tempo,phase);
+        const beat=beatAt(time);
         cached=pose(beat%dance.beats,Math.floor(beat/dance.beats));
         lastTime=time;
       }
@@ -133,15 +172,18 @@ export function noelDiagram(dance,{cues=[],bpm,phase=0,end=0},t) {
       return {x:50+x*39,y:50+y*39,angle:Math.atan2(Math.cos(f),Math.sin(f))*180/Math.PI};
     },
     get cues(){return current;},
+    get timed(){return Boolean(recording)&&!current.length;},
     setCues(next){
       current=[...next].sort((a,b)=>a-b);
       lastTime=NaN;
       const figures=[];
       for(let cycle=0;cycle<60;cycle++){
-        if(danceTime(cycle*dance.beats,dance.beats,current,tempo,phase)>=Math.max(end-2,1))break;
-        (dance.sections?dance.sections[cycle%dance.sections.length]:dance.figures).forEach(([beat,name],index)=>figures.push({
-          t:danceTime(cycle*dance.beats+beat,dance.beats,current,tempo,phase),
-          name:(index?'':(cycle+1)+' · ')+t(name),section:!index}));
+        const start=timeAt(cycle*dance.beats);
+        if(start!==null&&start>=Math.max(end-2,1))break;
+        (dance.sections?dance.sections[cycle%dance.sections.length]:dance.figures).forEach(([beat,name],index)=>{
+          const at=timeAt(cycle*dance.beats+beat);
+          if(at!==null)figures.push({t:at,name:(index?'':(cycle+1)+' · ')+t(name),section:!index});
+        });
       }
       diagram.figures=figures.filter(figure=>!end||figure.t<end);
       return diagram.figures;
