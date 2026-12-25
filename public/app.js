@@ -1,6 +1,6 @@
 import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=noel1';
 import {cuesOf, isHiddenKind, lyricsOf, openLyricsPanel, packCues, packWords, toResources, wordsFrom} from './lyrics.js?v=noel1';
-import {noelDancesFor, noelDiagram, noelTextFor} from './noel-danses.js?v=noel1';
+import {noelDancesFor, noelDiagram, noelPage, noelTextFor} from './noel-danses.js?v=noel1';
 import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=noel1';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
 import {coursePart,courseFields,practiceFields,resourceKindFields,courseWithEdit,visiblePracticeLoop} from './course-edits.js?v=apply1';
@@ -425,7 +425,8 @@ const noelBooks={
     ['Les Sauvages · français d’aujourd’hui','rameau/sauvages-francais.pdf']]
 };
 function booksFor(item){
-  return builtInDiagrams(item).flatMap(({dance})=>noelBooks[dance.id]??[])
+  if(course()?.date!=='2026-12-25')return [];
+  return noelDancesFor([item.title,state.assets[item.asset]?.name].filter(Boolean).join(' ')).flatMap(dance=>noelBooks[dance.id]??[])
     .map(([name,file])=>({title:t(name),kind:'pdf',url:new URL('./'+file,import.meta.url).href}));
 }
 function hasLabanBranles(item){
@@ -437,7 +438,7 @@ function hasLabanBranles(item){
 /* Diagrammes de la classe de Noël : seulement dans le cours du 25 décembre 2026. */
 function builtInDiagrams(item){
   if(course()?.date!=='2026-12-25')return [];
-  return noelDancesFor([item.title,state.assets[item.asset]?.name].filter(Boolean).join(' '))
+  return noelDancesFor([item.title,state.assets[item.asset]?.name].filter(Boolean).join(' '),state.assets[item.asset]?.duration)
     .map(dance=>({kind:'diagram',title:t(dance.title),url:'',asset:'',dance}));
 }
 
@@ -2136,13 +2137,13 @@ async function syncKineticDiagram(track,selectedResource) {
   kineticSession=session;
   try{
     const practice=track.entry.practice??{};
-    const diagram=source.dance?noelDiagram(source.dance,{cues:cuesOf(track.entry),bpm:practice.bpm,
+    const diagram=source.dance?.page?noelPage(source.dance,t):source.dance?noelDiagram(source.dance,{cues:cuesOf(track.entry),bpm:practice.bpm,
       phase:practice.phase??track.entry.start??0,end:trackDuration(track.entry)},t):
       await loadDiagram(source,(id,signal)=>client.asset(id,signal),controller.signal);
     if(kineticSession!==session||!track.card.isConnected)return;
     session.panel=openKineticPanel({diagram,make,button,t,clock,title:source.title||diagram.name,trackTitle:itemTitle(track.entry),
       transport:trackTransport(track),
-      saveCues:source.dance&&isAdmin()?(cues,report)=>applyCoursePart(track,resourceKindFields('cues'),
+      saveCues:source.dance&&!source.dance.page&&isAdmin()?(cues,report)=>applyCoursePart(track,resourceKindFields('cues'),
         cues.length?toResources('cues',packCues(cues),uid):[],report):null,
       onClose(restoreFocus){
         if(kineticSession!==session)return;

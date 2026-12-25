@@ -18,41 +18,8 @@ cercle(b,c){const s=TAU/12,P=4*s,io=(z)=>Math.sin(Math.PI*Math.max(0,Math.min(1,
  if(b>=28)p=mix(p,w,ramp(b,28,32));if(b>=47)p=mix(p,pr,ramp(b,47,49));if(b>=61)p=mix(p,fin,ramp(b,61,64));return{...p,r:A?'A':'B',h:b<16||b>63.5}})}
 };
 
-/* Contredanse en carré à quatre couples : proposition dans l'esprit du cotillon du XVIIIe siècle,
-   où un refrain dansé alterne avec des entrées. Une partie de 32 pas par section du rondeau de Rameau. */
 const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const face=(from,to,k)=>from+wrapAngle(to-from)*k;
-poses.contredanse=(b,c)=>{
-  const away=Math.atan2(.21,.76),far=Math.hypot(.21,.76),part=c%6;
-  return Array.from({length:8},(_,i)=>{
-    const couple=i>>1,A=i%2===0,role=A?'A':'B',axis=couple*TAU/4-TAU/4,home=axis+(A?away:-away),inward=axis+Math.PI;
-    const place=(depth=0)=>({x:Math.cos(home)*far-Math.cos(axis)*depth,y:Math.sin(home)*far-Math.sin(axis)*depth,f:inward});
-    if(part===0){
-      const turn=Math.PI*(ramp(b,0,15.5)-ramp(b,16,31.5)),a=home+turn;
-      return {...at(a,far,face(inward,a+Math.PI,ramp(b,0,1)*(1-ramp(b,31,32)))),r:role};
-    }
-    if(part%2===1){
-      if(b<16){
-        const local=b-(couple%2?8:0);
-        return {...place(local>0&&local<8?.36*Math.sin(Math.PI*local/8):0),r:role};
-      }
-      const turn=TAU*(ramp(b,16,23.5)-ramp(b,24,31.5)),spin=axis+(A?1:-1)*TAU/4+turn;
-      return {x:Math.cos(axis)*.76+Math.cos(spin)*.21,y:Math.sin(axis)*.76+Math.sin(spin)*.21,
-        f:face(inward,spin+Math.PI,ramp(b,16,17)*(1-ramp(b,31,32))),r:role};
-    }
-    if(part===2){
-      if(A)return {...place(),r:role};
-      const radius=far-.5*(ramp(b,0,2.5)-ramp(b,29.5,32)),a=home+TAU*(seq(b,[[0,0],[2,0],[15.5,1],[16.5,1],[30,0]]));
-      return {...at(a,radius,b<16?face(inward,a+TAU/4,ramp(b,1,2.5)):face(a-TAU/4,inward,ramp(b,30,32))),r:role};
-    }
-    const way=A?-1:1,done=TAU*b/32,a=home+way*done;
-    const weave=.12*Math.cos(4*(done-away))*ramp(b,0,1.3)*(1-ramp(b,30.7,32));
-    return {...at(a,far+(A?-1:1)*weave,face(face(inward,a+way*TAU/4,ramp(b,0,1)),inward,ramp(b,31,32))),r:role};
-  });
-};
-const refrainDanse=[[0,'Refrain · deux couples face à face avancent et reculent'],[8,'Les deux autres couples avancent et reculent'],
-  [16,'Tour des deux mains avec son partenaire'],[24,'Tour dans l’autre sens']];
-
 /* Branle de l'Official : doubles et simples communs aux deux versions, puis la cadence (temps 28 à 32).
    B est à la droite de A. Sans changement : B saute sur place, A se tourne vers sa droite (Arbeau).
    Avec changement : face à face, A passe par l'extérieur (sens inverse des aiguilles d'une montre),
@@ -110,13 +77,55 @@ export const noelDances=[
     recordings:[{duration:266.06,anchors:[[10.43,0],[29.3,48],[35.4,64],[54.3,112],[60.4,128],[79.35,176],[85.47,192],[104.4,240],
       [110.45,256],[129.35,304],[135.4,320],[144.1,344],[145.9,368,344],[151.7,384],[169.1,432],[174.9,448],[192.3,496],[198.1,512],
       [215.4,560],[221.25,576],[238.6,624],[244.8,640]]}]},
-  {id:'contredanse',title:'Contredanse · première proposition',match:/contredanse|forets? paisibles?|indes galantes|les sauvages/,beats:32,bpm:88,sections:[
-    [[0,'Grand rond à gauche'],[16,'Grand rond à droite']],refrainDanse,
-    [[0,'Moulinet des B, main droite'],[16,'Moulinet des B, main gauche'],[30,'Retour à sa place']],refrainDanse,
-    [[0,'Grande chaîne, main droite à son partenaire']],refrainDanse]},
+  /* Danses dessinées par Charles-Stuart dans l'Atelier, calées sur un enregistrement précis (durée en secondes) :
+     la page de l'Atelier les montre, le Player la pilote. figures = [seconde, nom]. */
+  {id:'contredanse',title:'Contredanse · Les Sauvages',match:/contredanse|forets? paisibles?|indes galantes|les sauvages/,
+    page:'https://atelier-choregraphie.vercel.app/danse.html?d=m:contredanse-les-sauvages',duration:291.45,figures:[
+    [40.24,"Traverser et revenir"],
+    [59.80,"Tours, dans un sens puis dans l’autre"],
+    [70.45,"Dos-à-dos"],
+    [76.16,"Chaîne anglaise et conversion"],
+    [85.50,"Traverser et revenir"],
+    [104.98,"Tours, dans un sens puis dans l’autre"],
+    [115.77,"Dos-à-dos"],
+    [121.52,"Chaîne anglaise et conversion"],
+    [130.70,"Traverser et revenir"],
+    [149.73,"Tours, dans un sens puis dans l’autre"],
+    [160.17,"Dos-à-dos"],
+    [165.79,"Chaîne anglaise et conversion"],
+    [174.94,"Traverser et revenir"],
+    [194.79,"Tours, dans un sens puis dans l’autre"],
+    [205.69,"Dos-à-dos"],
+    [211.52,"Chaîne anglaise et conversion"],
+    [220.94,"Traverser et revenir"],
+    [240.97,"Tours, dans un sens puis dans l’autre"],
+    [251.93,"Dos-à-dos"],
+    [257.78,"Chaîne anglaise et conversion"],
+    [267.28,"Dernier refrain : traverser et revenir"]]},
+  {id:'bourree',title:'Bourrée du Berry',match:/\bbourrees?\b|cocanha|m['\s]?an dit martin/,
+    page:'https://atelier-choregraphie.vercel.app/danse.html?d=m:bourree-du-berry',duration:179.5,figures:[
+    [2.88,"Avant-seuls"],
+    [14.75,"Avant-seuls, tour à gauche puis à droite"],
+    [26.51,"Balancé, balancé, échange"],
+    [38.25,"Chaîne"],
+    [50.01,"Avant-seuls"],
+    [61.70,"Dos-à-dos"],
+    [73.30,"Avant-seuls"],
+    [84.89,"Épingles à cheveux"],
+    [96.44,"Ronde, sens horaire"],
+    [108.16,"Ronde, sens anti-horaire"],
+    [119.84,"Serpentins, jusqu’à la quadrette"],
+    [131.66,"Croisés mussés"],
+    [143.30,"Dos-à-dos en quadrette"],
+    [155.00,"Croisés mussés"],
+    [166.74,"Quatre serpents, une femme devant"]]},
 ];
 const plain=text=>text.normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/[’]/g,"'").toLowerCase();
-export const noelDancesFor=name=>noelDances.filter(dance=>dance.match.test(plain(name)));
+/* Une danse calée sur un enregistrement n'est proposée que pour cet enregistrement. */
+export const noelDancesFor=(name,duration=0)=>noelDances.filter(dance=>dance.match.test(plain(name))
+  &&(!dance.page||!duration||Math.abs(dance.duration-duration)<2));
+export const noelPage=(dance,t)=>({page:dance.page,name:t(dance.title),duration:Infinity,
+  figures:dance.figures.map(([time,name])=>({t:time,name:t(name)}))});
 
 /* Repères déjà relevés pour un enregistrement précis : [seconde, temps de danse].
    Entre deux repères le temps avance régulièrement ; un saut de temps compte des va-et-vient en moins. */
@@ -180,7 +189,7 @@ export function noelDiagram(dance,{cues=[],bpm,phase=0,end=0},t) {
       for(let cycle=0;cycle<60;cycle++){
         const start=timeAt(cycle*dance.beats);
         if(start!==null&&start>=Math.max(end-2,1))break;
-        (dance.sections?dance.sections[cycle%dance.sections.length]:dance.figures).forEach(([beat,name],index)=>{
+        dance.figures.forEach(([beat,name],index)=>{
           const at=timeAt(cycle*dance.beats+beat);
           if(at!==null)figures.push({t:at,name:(index?'':(cycle+1)+' · ')+t(name),section:!index});
         });

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {normalizeCourse} from '../lib/data.mjs';
 import {cuesOf,lyricsOf,packCourse,packCues,packWords,sungWord,textOf,toResources,unpackCourse,wordsFrom} from '../public/lyrics.js';
-import {danceBeat,danceTime,noelDances,noelDancesFor,noelDiagram,noelTextFor} from '../public/noel-danses.js';
+import {t} from '../public/i18n.js';
+import {danceBeat,danceTime,noelDances,noelDancesFor,noelDiagram,noelPage,noelTextFor} from '../public/noel-danses.js';
 
 let n=0;const uid=()=>'id-'+(++n);
 test('les paroles et les repères traversent le serveur sans perte',()=>{
@@ -40,7 +41,7 @@ test('les repères de chaque musique commandent la même danse',()=>{
   assert.deepEqual(noelDancesFor('Pavane'),[]);
 });
 test('les danseurs se déplacent sans saut et restent dans la fenêtre',()=>{
-  for(const dance of noelDances){
+  for(const dance of noelDances.filter(dance=>!dance.page)){
     const diagram=noelDiagram(dance,{bpm:60,end:600},key=>key);
     let previous;
     for(let time=0;time<dance.beats*7;time+=.02){
@@ -51,7 +52,7 @@ test('les danseurs se déplacent sans saut et restent dans la fenêtre',()=>{
       });
       previous=now;
     }
-    assert.ok(diagram.figures.length>=(dance.figures??dance.sections.flat()).length);
+    assert.ok(diagram.figures.length>=dance.figures.length);
   }
 });
 test('le texte de Rameau est proposé avec les reprises du chœur, et tient dans les liens',()=>{
@@ -96,4 +97,15 @@ test('le rond de trois pas suit l’enregistrement de Bolbec, pause instrumental
   const angle=p=>Math.atan2(p.y-50,p.x-50),delta=angle(walked)-angle(after);
   assert.ok(Math.atan2(Math.sin(delta),Math.cos(delta))<-1,'la marche va vers la droite des danseurs');
   assert.ok(!noelDiagram(dance,{end:100},key=>key).timed);
+});
+test('contredanse et bourrée : proposées pour leur enregistrement, figures dans l’ordre et traduites',()=>{
+  assert.deepEqual(noelDancesFor("COCANHA - M'an dit Martin",179.52).map(d=>d.id),['bourree']);
+  assert.deepEqual(noelDancesFor('Rameau - Les sauvages (Forêts paisibles)',291.45).map(d=>d.id),['contredanse']);
+  assert.deepEqual(noelDancesFor('Bourrée · Peldrút',187.4),[]);
+  for(const dance of noelDances.filter(dance=>dance.page)){
+    const {figures,page}=noelPage(dance,key=>key);
+    assert.match(page,/danse\.html\?d=m:[a-z-]+$/);
+    figures.forEach((figure,i)=>assert.ok(figure.t<dance.duration&&(!i||figure.t>figures[i-1].t)));
+    for(const {name} of figures)for(const language of ['es','en'])assert.ok(t(name,language),name);
+  }
 });
