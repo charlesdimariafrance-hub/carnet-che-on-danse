@@ -1,15 +1,15 @@
-import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=noel5';
-import {cuesOf, isHiddenKind, lyricsOf, openLyricsPanel, packCues, packWords, toResources, wordsFrom} from './lyrics.js?v=noel5';
-import {noelDancesFor, noelDiagram, noelFollows, noelLyricsFor, noelOriginFor, noelPage, noelSinging} from './noel-danses.js?v=noel5';
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=noel5';
+import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=noel6';
+import {cuesOf, isHiddenKind, lyricsOf, openLyricsPanel, packCues, packWords, toResources, wordsFrom} from './lyrics.js?v=noel6';
+import {noelDancesFor, noelDiagram, noelFollows, noelLyricsFor, noelOriginFor, noelPage, noelSinging} from './noel-danses.js?v=noel6';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=noel6';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
 import {coursePart,courseFields,practiceFields,resourceKindFields,courseWithEdit,visiblePracticeLoop} from './course-edits.js?v=apply1';
 import {coursesByMonth} from './course-menu.js?v=course-menu1';
 import {audioDownloadList,buildAudioZip,downloadStem} from './audio-zip.js?v=course-zip1';
 import {markColors, practiceRange, trackBarSlots} from './practice.js?v=compact1';
-import {OnlineApi, DemoApi, OfflineApi, offlineFiles, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=noel5';
+import {OnlineApi, DemoApi, OfflineApi, offlinePage, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=noel6';
 
-import { mapOrigin } from './map-origin.js?v=noel5';
+import { mapOrigin } from './map-origin.js?v=noel6';
 import { mountHero } from './hero.js?v=rythme';
 import { hasVisited, resumeVisit, startVisit, finishVisit, startReview, resumeReview, finishReview, visitPhase, visitPoint, tourSubtitle, tourDiagramElapsed, narrate, stopNarration } from './tour.js?v=visite-partagee';
 
@@ -414,6 +414,7 @@ async function fillPdf(item,content,blob,url,open) {
 const labanBranlesPdf={
   title:'Branles Renaissance - appuis Laban',
   kind:'pdf',
+  asset:window.CHE_COURS?'laban/branles-renaissance-appuis-laban.pdf':'',
   url:new URL('./laban/branles-renaissance-appuis-laban.pdf',import.meta.url).href
 };
 const noelDate='2026-12-25';
@@ -429,7 +430,7 @@ const noelBooks={
 function booksFor(item){
   if(course()?.date!==noelDate)return [];
   return noelDancesFor([item.title,state.assets[item.asset]?.name].filter(Boolean).join(' ')).flatMap(dance=>noelBooks[dance.id]??[])
-    .map(([name,file])=>({title:t(name),kind:'pdf',url:new URL('./'+file,import.meta.url).href}));
+    .map(([name,file])=>({title:t(name),kind:'pdf',asset:window.CHE_COURS?file:'',url:new URL('./'+file,import.meta.url).href}));
 }
 function hasLabanBranles(item){
   const name=[item.title,state.assets[item.asset]?.name].filter(Boolean).join(' ')
@@ -987,11 +988,9 @@ function offlineButton(record){
     const control=event.currentTarget;
     control.disabled=true;
     try{
-      const files=await offlineFiles(record,state,(id,signal)=>api.asset(id,signal));
-      const archive=await buildAudioZip(files,load=>load(),{
-        onFile:(current,total)=>{progress.textContent=' '+t('Préparation du ZIP…')+' '+current+'/'+total;}});
-      make('a',{href:objectURL(archive,pageURLs),download:'Navidad 25 de diciembre.zip'}).click();
-      progress.textContent=' '+t('ZIP prêt.');
+      const page=await offlinePage(record,state,id=>api.asset(id),(current,total)=>{progress.textContent=' '+current+'/'+total;});
+      make('a',{href:objectURL(page,pageURLs),download:'Navidad 25 de diciembre.html'}).click();
+      progress.textContent=' '+t('C’est prêt : ouvre le fichier « Navidad 25 de diciembre ».');
     }catch(error){progress.textContent=' '+t(error.message);if(error.status===401)handle(error);}
     finally{control.disabled=false;}
   }),progress);
@@ -2803,6 +2802,9 @@ if(tour)void enterTour().catch(closeTour);
 else if(sharedVisit){
   render();
   tourOffer();
+}
+else if(window.CHE_COURS){
+  refresh().catch(error=>{render();$('#login-feedback').textContent=error.message;});
 }
 else if(location.hash.startsWith('#noel=')&&!isAdmin()){
   render();

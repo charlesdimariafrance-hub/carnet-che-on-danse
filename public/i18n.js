@@ -257,6 +257,7 @@ const messages = {
   "Créer le lien gratuit du 25 décembre": ["Crear el enlace gratis del 25 de diciembre", "Create the free link for 25 December"],
   "Noël · lien gratuit": ["Navidad · enlace gratis", "Christmas · free link"],
   "Télécharger pour l’ordinateur, sans internet": ["Descargar para la computadora, sin internet", "Download for the computer, no internet"],
+  "C’est prêt : ouvre le fichier « Navidad 25 de diciembre ».": ["Listo: abrí el archivo «Navidad 25 de diciembre».", "Ready: open the file “Navidad 25 de diciembre”."],
   "Les commentaires demandent internet.": ["Los comentarios necesitan internet.", "Comments need an internet connection."],
   "Lien à envoyer": ["Enlace para enviar", "Link to send"],
   "Ce lien ouvre seulement le cours du 25 décembre. Pour l’arrêter, désactive « Noël · lien gratuit » dans la liste.": ["Este enlace abre solamente la clase del 25 de diciembre. Para cortarlo, desactivá «Navidad · enlace gratis» en la lista.", "This link opens only the 25 December class. To stop it, deactivate “Christmas · free link” in the list."],

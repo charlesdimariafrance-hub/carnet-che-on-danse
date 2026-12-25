@@ -48,6 +48,17 @@ async function loadAtelierFigures(id,t,signal) {
   ];
 }
 
+/* version sans internet : le plateau de l'Atelier et les danses de Noël sont dans le fichier */
+function offlineDance(id) {
+  const text=name=>{
+    const stored=document.getElementById('che-'+name)?.textContent;
+    return stored?new TextDecoder().decode(Uint8Array.from(atob(stored),letter=>letter.charCodeAt(0))):'';
+  };
+  const dance=/^m:/.test(id||'')&&text(id);
+  return dance?text('atelier').replace('<!--DANSE-->',()=>'<script>window.CHE_LECTEUR='+JSON.stringify(id)+
+    ';window.CHE_MODELE='+dance.replaceAll('<','\\u003c')+';</script>'):null;
+}
+
 /* page de lecture de l'Atelier (Che, on danse !) : la vraie danse, pilotée par le Player */
 export function isDancePage(url) {
   try{
@@ -216,12 +227,11 @@ export function openKineticPanel({diagram,transport:music,free=null,make,button,
   let page=null;
   const figureRequest=new AbortController();
   if(diagram.page){
-    /* version sans internet : les danses publiées avec l'Atelier sont dans le dossier */
-    const local=window.CHE_COURS&&/^https:\/\/atelier-choregraphie\.vercel\.app\/(danse\.html\?d=m:.*)$/.exec(diagram.page);
-    const src=local?new URL('atelier/'+local[1],document.baseURI):new URL(diagram.page);
+    const src=new URL(diagram.page);
     src.searchParams.set('integre','1');
     src.searchParams.set('v','voix1');
-    page=make('iframe',{src:src.href,title:t('Diagramme cinétique synchronisé'),allow:'autoplay',class:'kinetic-page'});
+    const local=window.CHE_COURS&&src.hostname==='atelier-choregraphie.vercel.app'?offlineDance(src.searchParams.get('d')):null;
+    page=make('iframe',{...(local?{srcdoc:local}:{src:src.href}),title:t('Diagramme cinétique synchronisé'),allow:'autoplay',class:'kinetic-page'});
   }
   const list=make('ol',{class:'kinetic-figures'});
   const figuresStatus=make('p',{class:'kinetic-figures-status',role:'status',hidden:true});
