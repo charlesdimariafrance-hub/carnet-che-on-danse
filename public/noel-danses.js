@@ -56,12 +56,20 @@ poses.rond=(b,c)=>{
   });
 };
 
+/* Enregistrement de l'Official de 2 min 04 : quatre reprises AABB de 48 temps ; un instant relevé tous les huit temps.
+   La danse fait 32 temps (doubles sur AA, simples et cadence sur B) : au second B, on reprend au temps 16. */
+const officialRecording={duration:123.67,marks:[.27,4.88,9.44,14,18.59,23.14,27.69,32.26,36.85,41.43,46.04,50.62,55.2,59.76,64.34,
+  68.99,73.67,78.27,82.87,87.55,92.21,96.84,101.44,106.05,110.68]};
+const officialAnchors=officialRecording.marks.map((time,index)=>{
+  const turn=Math.floor(index/6),step=index%6;
+  return step===4?[time,turn*64+48,turn*64+32]:step===5?[time,turn*64+56]:[time,turn*64+step*8];
+});
 /* Une danse peut avoir plusieurs séquences : ajouter une ligne avec le même « match » suffit. */
 export const noelDances=[
-  {id:'official',title:"Official · chacun garde sa place (Arbeau)",match:/\bofficial|\bofficiel|ding\s*dong/,beats:32,bpm:120,figures:[
+  {id:'official',title:"Official · chacun garde sa place (Arbeau)",match:/\bofficial|\bofficiel|ding\s*dong/,recordings:[{duration:officialRecording.duration,anchors:officialAnchors}],beats:32,bpm:120,figures:[
     [0,'Double à gauche, double à droite'],[8,'Double à gauche, double à droite'],[16,'Six simples à gauche'],
     [28,'Pied en l’air gauche, droit, pieds joints : A soutient B, qui saute sur place']]},
-  {id:'official-changement',title:"Official · avec changement de voisin",match:/\bofficial|\bofficiel|ding\s*dong/,beats:32,bpm:120,figures:[
+  {id:'official-changement',title:"Official · avec changement de voisin",match:/\bofficial|\bofficiel|ding\s*dong/,recordings:[{duration:officialRecording.duration,anchors:officialAnchors}],beats:32,bpm:120,figures:[
     [0,'Double à gauche, double à droite'],[8,'Double à gauche, double à droite'],[16,'Six simples à gauche'],
     [28,'Pied en l’air gauche, droit, petit saut : A passe dehors, B dedans, face à face'],
     [31,'A rouvre les bras et prend la main du B suivant']]},
@@ -247,4 +255,49 @@ export function noelLyricsFor(name,duration=0) {
   if(!/forets? paisibles?|indes galantes|les sauvages/.test(plain(name)))return [];
   const timed=Math.abs(duration-sauvages.duration)<2;
   return sauvages.words.map(([line,text,start=null,end=null])=>({line,text,start:timed?start:null,end:timed?end:null}));
+}
+
+/* Chant sur l'Official : seulement des durées, le texte vient du professeur.
+   Couplet de quatre vers sur AA, refrain de deux vers chanté deux fois sur BB ; temps comptés depuis le début du couplet
+   ou du refrain, un nombre par mot. */
+const sungVerses=[
+  [[0,.5,1,1.25,1.5,1.75,2],[3.5,4,5,5.5,6],[0,.5,1,1.25,1.5,1.75,2],[3.5,4.5,5.5,6]],
+  [[0,.5,1,1.25,1.5],[3.5,4,5,6],[0,.5,1,1.75,2],[3.5,4,5]],
+  [[0,1,1.5],[3.5,4,4.5,5.5],[0,.5,1,1.5,2],[3.5,5,5.5]]];
+const sungRefrain=[[0],[11.5,13,13.5]];
+const isWord=text=>/[\p{L}\p{N}]/u.test(text);
+/* Renvoie la fonction qui cale un texte collé (couplets, et le refrain écrit une fois), ou null si l'enregistrement est autre. */
+export function noelSinging(name,duration=0) {
+  if(!/\bofficial|\bofficiel|ding\s*dong/.test(plain(name))||Math.abs(duration-officialRecording.duration)>=.6)return null;
+  const {marks}=officialRecording;
+  const second=beat=>{
+    const index=Math.min(marks.length-2,Math.floor(beat/8));
+    return +(marks[index]+(beat/8-index)*(marks[index+1]-marks[index])).toFixed(2);
+  };
+  return text=>{
+    const blocks=text.replace(/\r/g,'').replace(/^\s*\d+\s*[.)]\s*/gm,'\n').split(/\n\s*\n+/)
+      .map(block=>block.split('\n').map(line=>line.trim()).filter(Boolean)).filter(block=>block.length);
+    const refrains=blocks.filter(block=>block.length===2),verses=blocks.filter(block=>block.length===4);
+    if(refrains.length!==1||!verses.length||verses.length>4||verses.length+1!==blocks.length)return null;
+    const words=[];let row=0;
+    const sing=(line,beats,from,limit)=>{
+      const tokens=line.split(/\s+/),sung=tokens.filter(isWord).length;
+      const even=beats[0],step=(limit-even)/Math.max(1,sung);
+      let index=0;
+      for(const token of tokens){
+        if(!isWord(token)){words.push({line:row,text:token,start:null,end:null});continue;}
+        const at=i=>i>=sung?limit:beats.length===sung?beats[i]:even+i*step;
+        words.push({line:row,text:token,start:second(from+at(index)),end:second(from+at(index+1))});
+        index++;
+      }
+      row++;
+    };
+    verses.forEach((verse,turn)=>{
+      verse.forEach((line,index)=>sing(line,(sungVerses[turn]??sungVerses[0])[index],turn*48+(index>1?8:0),index%2?7.5:3.25));
+      row++;
+      for(const from of [16,32])refrains[0].forEach((line,index)=>sing(line,sungRefrain[index],turn*48+from,index?15.75:11.25));
+      row++;
+    });
+    return words;
+  };
 }

@@ -104,7 +104,7 @@ const stored=(key,fallback)=>{
 };
 const store=(key,value)=>{try{localStorage.setItem(key,String(value));}catch{}};
 
-export function openLyricsPanel({words:initial,transport,make,button,t,clock,title,save,onChange,onClose}) {
+export function openLyricsPanel({words:initial,transport,make,button,t,clock,title,save,onChange,onClose,prepare=null}) {
   let words=structuredClone(initial),editing=false,cursor=0,dirty=false,frame=0;
   let lastIndex=NaN,lastLatest=NaN,compact=stored('che.lyrics.compact',0)===1,size=stored('che.lyrics.size',24);
   const panel=make('section',{class:'kinetic-window lyrics-window','aria-label':t('Paroles')});
@@ -143,7 +143,7 @@ export function openLyricsPanel({words:initial,transport,make,button,t,clock,tit
     make('details',{open:!words.length},make('summary',{text:t('Texte des paroles')}),field,
       button(t('Utiliser ce texte'),event=>{
         event.currentTarget.closest('details').open=false;
-        words=wordsFrom(field.value,words);
+        words=prepare?.(field.value)??wordsFrom(field.value,words);
         cursor=Math.max(0,words.findIndex(word=>word.start===null));
         changed();
       })),

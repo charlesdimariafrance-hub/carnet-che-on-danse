@@ -1,13 +1,13 @@
-import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=noel2';
-import {cuesOf, isHiddenKind, lyricsOf, openLyricsPanel, packCues, packWords, toResources, wordsFrom} from './lyrics.js?v=noel2';
-import {noelDancesFor, noelDiagram, noelFollows, noelLyricsFor, noelPage} from './noel-danses.js?v=noel2';
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=noel2';
+import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=noel3';
+import {cuesOf, isHiddenKind, lyricsOf, openLyricsPanel, packCues, packWords, toResources, wordsFrom} from './lyrics.js?v=noel3';
+import {noelDancesFor, noelDiagram, noelFollows, noelLyricsFor, noelPage, noelSinging} from './noel-danses.js?v=noel3';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=noel3';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
 import {coursePart,courseFields,practiceFields,resourceKindFields,courseWithEdit,visiblePracticeLoop} from './course-edits.js?v=apply1';
 import {coursesByMonth} from './course-menu.js?v=course-menu1';
 import {audioDownloadList,buildAudioZip,downloadStem} from './audio-zip.js?v=course-zip1';
 import {markColors, practiceRange, trackBarSlots} from './practice.js?v=compact1';
-import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=noel2';
+import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=noel3';
 
 import { mapOrigin } from './map-origin.js?v=rythme';
 import { mountHero } from './hero.js?v=rythme';
@@ -2119,6 +2119,8 @@ function openLyrics(track,control) {
       if(saved)lyricsDrafts.delete(entry.id);
       return saved;
     }:null,
+    prepare:course()?.date==='2026-12-25'?
+      noelSinging([entry.title,state.assets[entry.asset]?.name].filter(Boolean).join(' '),trackDuration(entry)):null,
     onChange:words=>lyricsDrafts.set(entry.id,words),
     onClose(restoreFocus){
       lyricsSession=null;

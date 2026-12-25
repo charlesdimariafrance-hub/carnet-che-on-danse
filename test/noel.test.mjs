@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {normalizeCourse} from '../lib/data.mjs';
 import {cuesOf,lyricsOf,packCourse,packCues,packWords,sungWord,textOf,toResources,unpackCourse,wordsFrom} from '../public/lyrics.js';
 import {t} from '../public/i18n.js';
-import {danceBeat,danceTime,noelDances,noelDancesFor,noelDiagram,noelFollows,noelLyricsFor,noelPage} from '../public/noel-danses.js';
+import {danceBeat,danceTime,noelDances,noelDancesFor,noelDiagram,noelFollows,noelLyricsFor,noelPage,noelSinging} from '../public/noel-danses.js';
 
 let n=0;const uid=()=>'id-'+(++n);
 test('les paroles et les repères traversent le serveur sans perte',()=>{
@@ -117,4 +117,24 @@ test('contredanse et bourrée : calées sur leur enregistrement, libres sur un a
     figures.forEach((figure,i)=>assert.ok(figure.t<dance.duration&&(!i||figure.t>figures[i-1].t)));
     for(const {name} of figures)for(const language of ['es','en'])assert.ok(t(name,language),name);
   }
+});
+test('Official : la danse et le chant suivent les quatre reprises AABB',()=>{
+  for(const id of ['official','official-changement']){
+    const dance=noelDances.find(dance=>dance.id===id),diagram=noelDiagram(dance,{end:123.67},key=>key);
+    assert.ok(diagram.timed);
+    let previous=diagram.dancers.map(node=>diagram.position(node,0));
+    for(let time=.02;time<115;time+=.02){
+      const next=diagram.dancers.map(node=>diagram.position(node,time));
+      next.forEach((point,i)=>assert.ok(Math.hypot(point.x-previous[i].x,point.y-previous[i].y)<1,id+' '+time));
+      previous=next;
+    }
+    diagram.figures.forEach((figure,i)=>assert.ok(!i||figure.t>=diagram.figures[i-1].t));
+  }
+  const text='1. a b c d e f g !\nh i j k l\na b c d e f g,\nm n o p\n\nLa\nla la la !\n\n2. a b c d e\nh i j k\na b c d e\nm n o';
+  const sing=noelSinging('Branle de l’Official',123.67),words=sing(text),timed=words.filter(word=>word.start!==null);
+  assert.equal(words.filter(word=>word.text==='La').length,4);
+  timed.forEach((word,i)=>assert.ok(word.end>word.start&&(!i||word.start>=timed[i-1].end-.02),word.text+' '+word.start));
+  assert.ok(Math.abs(timed[0].start-.27)<.01);
+  assert.equal(sing('un seul vers'),null);
+  assert.equal(noelSinging('Branle de l’Official',200),null);
 });
