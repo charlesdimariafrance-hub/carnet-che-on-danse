@@ -130,6 +130,9 @@ export const noelDances=[
 ];
 const plain=text=>text.normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/[’]/g,"'").toLowerCase();
 export const noelDancesFor=name=>noelDances.filter(dance=>dance.match.test(plain(name)));
+/* Lieu montré sur la carte tant que le professeur n'en a pas saisi un autre. « France » : sans lieu précis. */
+const origins={cercle:'France',chapelloise:'Chapelle-des-Bois',contredanse:'Paris',bourree:'Berry'};
+export const noelOriginFor=name=>noelDancesFor(name).map(dance=>origins[dance.id]).find(Boolean)??'';
 /* Une danse de l'Atelier ne suit le Player que sur l'enregistrement pour lequel elle a été calée ;
    sur une autre musique, elle avance avec sa propre horloge. */
 export const noelFollows=(dance,duration,diagram)=>

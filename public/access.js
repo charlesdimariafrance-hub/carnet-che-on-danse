@@ -1,5 +1,5 @@
-import { t, currentLanguage } from './i18n.js?v=noel3';
-import { packCourse, unpackCourse } from './lyrics.js?v=noel3';
+import { t, currentLanguage } from './i18n.js?v=noel4';
+import { packCourse, unpackCourse } from './lyrics.js?v=noel4';
 export const uid=()=>crypto.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2);
 const core={version:1,courses:[],assets:{},comments:{}};
 export const defaultSlides=[

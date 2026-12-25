@@ -1,13 +1,13 @@
-import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=noel3';
-import {cuesOf, isHiddenKind, lyricsOf, openLyricsPanel, packCues, packWords, toResources, wordsFrom} from './lyrics.js?v=noel3';
-import {noelDancesFor, noelDiagram, noelFollows, noelLyricsFor, noelPage, noelSinging} from './noel-danses.js?v=noel3';
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=noel3';
+import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=noel4';
+import {cuesOf, isHiddenKind, lyricsOf, openLyricsPanel, packCues, packWords, toResources, wordsFrom} from './lyrics.js?v=noel4';
+import {noelDancesFor, noelDiagram, noelFollows, noelLyricsFor, noelOriginFor, noelPage, noelSinging} from './noel-danses.js?v=noel4';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=noel4';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
 import {coursePart,courseFields,practiceFields,resourceKindFields,courseWithEdit,visiblePracticeLoop} from './course-edits.js?v=apply1';
 import {coursesByMonth} from './course-menu.js?v=course-menu1';
 import {audioDownloadList,buildAudioZip,downloadStem} from './audio-zip.js?v=course-zip1';
 import {markColors, practiceRange, trackBarSlots} from './practice.js?v=compact1';
-import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=noel3';
+import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=noel4';
 
 import { mapOrigin } from './map-origin.js?v=rythme';
 import { mountHero } from './hero.js?v=rythme';
@@ -287,16 +287,17 @@ function mediaFrame(src,name) {
   return make('iframe',{src,title:name,loading:'lazy',allow:'fullscreen; picture-in-picture',allowFullscreen:true,referrerPolicy:'strict-origin-when-cross-origin'});
 }
 function place(item,track) {
-  const origin=(item.origin || '').trim();
+  const origin=(item.origin || '').trim() || builtInOrigin(item);
+  const country=origin==='France';
   const query=origin || 'France';
   const leaflet=window.L;
-  const external='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(origin?query+', France':query);
+  const external='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(origin&&!country?query+', France':query);
   const mapNode=make('div',{class:'origin-map',role:'region','aria-label':t('Carte de France avec origine du morceau')});
-  const status=make('p',{class:'quiet','aria-live':'polite',text:origin?t('Recherche du lieu…'):t('Aucun lieu d’origine indiqué.')});
+  const status=make('p',{class:'quiet','aria-live':'polite',text:country?t('France, sans lieu précis.'):origin?t('Recherche du lieu…'):t('Aucun lieu d’origine indiqué.')});
   const closer=button('+',()=>map.zoomIn(1,{animate:false}),{'aria-label':t('Agrandir la carte'),title:t('Agrandir la carte')});
   const wider=button('−',()=>map.zoomOut(1,{animate:false}),{'aria-label':t('Réduire la carte'),title:t('Réduire la carte')});
   const france=button(t('Toute la France'),()=>map.fitBounds(franceBounds,frameOptions()));
-  const locate=origin?button(t('Voir l’origine'),()=>{
+  const locate=origin&&!country?button(t('Voir l’origine'),()=>{
     if(position)map.setView(position.latLng,position.regional?8:12,{animate:false});
   },{disabled:true}):null;
   const controls=wrap(closer,wider,france,locate);
@@ -332,7 +333,7 @@ function place(item,track) {
     measure.disconnect();
     map.remove();
   };
-  if(!origin)return;
+  if(!origin||country)return;
   mapOrigin(origin,controller.signal).then(result=>{
     if(controller.signal.aborted)return;
     if(!result){
@@ -415,6 +416,7 @@ const labanBranlesPdf={
   kind:'pdf',
   url:new URL('./laban/branles-renaissance-appuis-laban.pdf',import.meta.url).href
 };
+const noelDate='2026-12-25';
 /* Textes d'époque recomposés, proposés avec leur danse dans le cours du 25 décembre 2026. */
 const noelBooks={
   official:[
@@ -425,7 +427,7 @@ const noelBooks={
     ['Les Sauvages · français d’aujourd’hui','rameau/sauvages-francais.pdf']]
 };
 function booksFor(item){
-  if(course()?.date!=='2026-12-25')return [];
+  if(course()?.date!==noelDate)return [];
   return noelDancesFor([item.title,state.assets[item.asset]?.name].filter(Boolean).join(' ')).flatMap(dance=>noelBooks[dance.id]??[])
     .map(([name,file])=>({title:t(name),kind:'pdf',url:new URL('./'+file,import.meta.url).href}));
 }
@@ -437,15 +439,19 @@ function hasLabanBranles(item){
 
 /* Diagrammes de la classe de Noël : seulement dans le cours du 25 décembre 2026. */
 function builtInDiagrams(item){
-  if(course()?.date!=='2026-12-25')return [];
+  if(course()?.date!==noelDate)return [];
   return noelDancesFor([item.title,state.assets[item.asset]?.name].filter(Boolean).join(' '))
     .map(dance=>({kind:'diagram',title:t(dance.title),url:'',asset:'',dance}));
 }
 
 /* Paroles prêtes de la classe de Noël, tant que le professeur n'a rien enregistré à la place. */
 function builtInLyrics(item){
-  if(course()?.date!=='2026-12-25')return [];
+  if(course()?.date!==noelDate)return [];
   return noelLyricsFor([item.title,state.assets[item.asset]?.name].filter(Boolean).join(' '),trackDuration(item));
+}
+function builtInOrigin(item){
+  if(course()?.date!==noelDate)return [];
+  return noelOriginFor([item.title,state.assets[item.asset]?.name].filter(Boolean).join(' '));
 }
 
 const trackResourceGroups={
@@ -951,7 +957,25 @@ function manageAccess(restore={}) {
     }catch(error){output.replaceChildren(quiet(error.message));if(error.status===401)handle(error);}
     finally{submit.disabled=false;}
   };
-  openModal(t('Gérer les codes d’accès'),make('div',{class:'access-roster'},title(t('Codes créés'),'h3'),records,
+  /* Lien gratuit : un code qui n'ouvre que le cours du 25 décembre 2026, porté par l'adresse (jamais envoyé dans la requête de page). */
+  const noel=course()?.date===noelDate?course():state.courses.find(item=>item.date===noelDate);
+  const freeOutput=make('div',{role:'status'});
+  const free=noel?make('div',{},button(t('Créer le lien gratuit du 25 décembre'),async event=>{
+    const control=event.currentTarget;
+    control.disabled=true;
+    try{
+      const result=await api.createAccessCode({label:t('Noël · lien gratuit'),all:false,groups:[],courseIds:[noel.id],subscriptionStart:''});
+      const address=make('input',{type:'text',readOnly:true,value:location.origin+location.pathname+'#noel='+encodeURIComponent(result.code)});
+      freeOutput.replaceChildren(label(t('Lien à envoyer'),address),
+        quiet(t('Ce lien ouvre seulement le cours du 25 décembre. Pour l’arrêter, désactive « Noël · lien gratuit » dans la liste.')),
+        button(t('Copier le lien'),async()=>{
+          try{await navigator.clipboard.writeText(address.value);notify(t('Lien copié.'));}
+          catch{address.select();}
+        },{class:'primary'}));
+      await renderRecords();
+    }catch(error){freeOutput.replaceChildren(quiet(error.message));control.disabled=false;if(error.status===401)handle(error);}
+  },{class:'primary'}),freeOutput):null;
+  openModal(t('Gérer les codes d’accès'),make('div',{class:'access-roster'},free,title(t('Codes créés'),'h3'),records,
     details(t('Créer un nouveau code'),form)));
   writeAccessView(view);
   void renderRecords();
@@ -2745,10 +2769,28 @@ loginForm.addEventListener('submit',async event=>{
     feedback.textContent=t(error.message);
   }finally{submit.disabled=false;}
 });
+async function openFreeLink(){
+  const feedback=$('#login-feedback');
+  feedback.textContent=t('Connexion…');
+  try{
+    await api.login('student',decodeURIComponent(location.hash.slice('#noel='.length)));
+    await refresh();
+    const noel=state.courses.find(item=>item.date===noelDate);
+    if(noel&&selected!==noel.id){selected=noel.id;render();}
+    feedback.textContent='';
+  }catch(error){
+    api.logout();
+    feedback.textContent=t(error.message);
+  }
+}
 if(tour)void enterTour().catch(closeTour);
 else if(sharedVisit){
   render();
   tourOffer();
+}
+else if(location.hash.startsWith('#noel=')&&!isAdmin()){
+  render();
+  void openFreeLink();
 }
 else if(api.identity){
   const view=isAdmin()?readAccessView():null;

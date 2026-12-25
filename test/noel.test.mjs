@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {normalizeCourse} from '../lib/data.mjs';
 import {cuesOf,lyricsOf,packCourse,packCues,packWords,sungWord,textOf,toResources,unpackCourse,wordsFrom} from '../public/lyrics.js';
 import {t} from '../public/i18n.js';
-import {danceBeat,danceTime,noelDances,noelDancesFor,noelDiagram,noelFollows,noelLyricsFor,noelPage,noelSinging} from '../public/noel-danses.js';
+import {danceBeat,danceTime,noelDances,noelDancesFor,noelDiagram,noelFollows,noelLyricsFor,noelOriginFor,noelPage,noelSinging} from '../public/noel-danses.js';
 
 let n=0;const uid=()=>'id-'+(++n);
 test('les paroles et les repères traversent le serveur sans perte',()=>{
@@ -137,4 +137,13 @@ test('Official : la danse et le chant suivent les quatre reprises AABB',()=>{
   assert.ok(Math.abs(timed[0].start-.27)<.01);
   assert.equal(sing('un seul vers'),null);
   assert.equal(noelSinging('Branle de l’Official',200),null);
+});
+
+test('la carte propose les lieux choisis pour les danses de Noël',()=>{
+  assert.equal(noelOriginFor('Chapelloise'),'Chapelle-des-Bois');
+  assert.equal(noelOriginFor('Cercle circassien'),'France');
+  assert.equal(noelOriginFor('Forêts paisibles – Rameau'),'Paris');
+  assert.equal(noelOriginFor("Cocanha – M'an dit Martin"),'Berry');
+  assert.equal(noelOriginFor("Branle de l'Official"),'');
+  assert.equal(noelOriginFor('Pavane'),'');
 });
