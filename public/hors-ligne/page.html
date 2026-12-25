@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Músicas, videos y recursos de la clase de danza." data-i18n-content="Les musiques, les vidéos et les ressources du cours de danse.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Player">
+<meta property="og:description" content="Músicas, videos y recursos de la clase de danza.">
+<title>Player</title>
+<link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="styles.css">
+<script src="cours.js"></script>
+<script src="leaflet.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body class="signed-out">
+<header class="site-header">
+  <div class="shell head-inner">
+    <div class="site-signatures">
+      <a href="https://www.cheondanse.com/" class="signature">Che, on danse !</a>
+      <a class="partner-signature" href="https://trixiedanzascirculares.netlify.app/" target="_blank" rel="noopener noreferrer" lang="en" aria-label="Trixie Circle Dance">
+        <span class="partner-name"><span>T</span><span>r</span><span>i</span><span>x</span><span>i</span><span>e</span></span>
+        <span class="partner-discipline">Circle Dance</span>
+      </a>
+    </div>
+    <div class="header-controls">
+      <nav class="public-access tools" aria-label="Che, on danse !">
+        <button type="button" id="public-tour" data-i18n-label="Visite de cinq minutes">
+          <span class="header-full-label" data-i18n="Visite de cinq minutes">Visita de cinco minutos</span>
+          <span class="header-short-label" data-i18n="Visite">Visita</span>
+        </button>
+        <button type="button" class="primary" id="public-access-request" data-i18n-label="Demander un accès au carnet">
+          <span class="header-full-label" data-i18n="Demander un accès au carnet">Solicitar acceso al cuaderno</span>
+          <span class="header-short-label" data-i18n="Accès">Acceso</span>
+        </button>
+        <button type="button" id="public-zoom" data-i18n-label="Infos sur les cours en ligne">
+          <span class="header-full-label" data-i18n="Infos sur les cours en ligne">Información sobre las clases en línea</span>
+          <span class="header-short-label" data-i18n="Cours">Clases</span>
+        </button>
+        <a class="button" href="https://wa.me/5491127723816" target="_blank" rel="noopener noreferrer" data-i18n-label="WhatsApp de Che, on danse !">
+          <span class="header-full-label" data-i18n="WhatsApp de Che, on danse !">WhatsApp de Che, on danse !</span>
+          <span class="header-short-label">WhatsApp</span>
+        </a>
+      </nav>
+      <div id="account" class="tools"></div>
+      <label class="language-picker">
+        <span data-i18n="Langue">Idioma</span>
+        <select id="site-language" aria-label="Idioma" data-i18n-label="Langue">
+          <option value="es" lang="es" selected>Español</option>
+          <option value="fr" lang="fr">Français</option>
+          <option value="en" lang="en">English</option>
+        </select>
+      </label>
+    </div>
+  </div>
+</header>
+<main class="shell">
+  <section id="login" class="gate">
+    <div class="gate-hero">
+      <div class="gate-media" aria-hidden="true">
+        <img class="gate-image gate-current" src="accueil/danse.webp" width="768" height="432" alt="" fetchpriority="high">
+      </div>
+      <div class="shell gate-intro">
+        <p class="kicker">
+          <span data-i18n="Danses traditionnelles françaises">Danzas tradicionales francesas</span>
+          <span class="circle-dance-kicker" lang="en">Circle Dance</span>
+        </p>
+        <h1><span data-i18n="Le carnet">El cuaderno</span><br><em data-i18n="de cours">de clases</em></h1>
+        <p data-i18n="Retrouve les musiques, les pas et les ressources de chaque cours.">Encontrá las músicas, los pasos y los recursos de cada clase.</p>
+        <section id="acces" class="gate-access" aria-label="Entrar al cuaderno" data-i18n-label="Accéder au carnet">
+          <form id="login-form" class="paper">
+            <label><span data-i18n="Espace">Espacio</span><select name="role"><option value="student" data-i18n="Élèves">Estudiantes</option><option value="admin" data-i18n="Professeur">Docente</option></select></label>
+            <label><span data-i18n="Code d’accès">Código de acceso</span><input type="password" name="code" autocomplete="current-password" required></label>
+            <button class="login-submit" data-i18n="Entrer">Entrar</button>
+            <p class="note" id="login-feedback" role="status"></p>
+            <p class="note" id="demo-info" hidden></p>
+          </form>
+          <aside id="server-pending" class="paper" hidden>
+            <h2 data-i18n="Ouverture prochaine">Próximamente</h2>
+            <p data-i18n="Le carnet est en cours de mise en ligne. L’accès par code sera disponible une fois le serveur connecté.">El cuaderno se está publicando. El acceso con código estará disponible cuando se conecte el servidor.</p>
+          </aside>
+        </section>
+      </div>
+      <button type="button" class="gate-motion" aria-label="Pausar el fondo animado" data-i18n-label="Mettre le fond animé en pause" hidden></button>
+    </div>
+    <footer class="gate-credit">
+      <div class="shell">
+        <span data-i18n="Photo des musiciens © Thomas Noble">Foto de los músicos © Thomas Noble</span>
+      </div>
+    </footer>
+  </section>
+  <section id="tour-groups" class="paper" hidden></section>
+  <section id="workspace" hidden></section>
+</main>
+<dialog id="modal" aria-labelledby="modal-title">
+  <div class="dialog-head"><h2 id="modal-title"></h2><button type="button" class="plain" id="close-modal" data-i18n="Fermer">Cerrar</button></div>
+  <div id="modal-body"></div>
+</dialog>
+<section id="tour-panel" aria-label="Visita guiada" data-i18n-label="Visite guidée" hidden>
+  <div class="tour-panel-inner">
+    <p id="tour-description" class="tour-panel-copy"></p>
+    <div class="tour-panel-controls">
+      <span id="tour-clock" aria-live="off"></span>
+      <button type="button" aria-pressed="false" id="tour-voice" data-i18n="Voix" data-i18n-label="Couper la narration">Voz</button>
+      <button type="button" id="tour-exit" data-i18n="Quitter" data-i18n-label="Quitter la visite">Salir</button>
+    </div>
+  </div>
+</section>
+<div id="notice" role="status" hidden></div>
+</body>
+</html>

@@ -23,7 +23,9 @@ const regionPoints = [
 const plain = value => String(value || '').normalize('NFD').replace(/\p{Diacritic}/gu,'')
   .toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const regions=new Map(regionPoints.map(([name,point])=>[plain(name),point]));
-const cache=new Map();
+/* Communes déjà relevées : la carte les place même sans le service de géocodage. */
+const towns=new Map([['paris',[48.8566,2.3522]],['chapelle des bois',[46.5992,6.1153]]]);
+const cache=new Map([...towns].map(([name,latLng])=>[name,{latLng,regional:false}]));
 
 export async function mapOrigin(value,signal) {
   const origin=value.trim().replace(/(?:,\s*|\s+)(?:France|Francia)\s*$/i,'').trim();

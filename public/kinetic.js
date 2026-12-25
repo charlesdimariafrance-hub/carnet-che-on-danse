@@ -216,7 +216,9 @@ export function openKineticPanel({diagram,transport:music,free=null,make,button,
   let page=null;
   const figureRequest=new AbortController();
   if(diagram.page){
-    const src=new URL(diagram.page);
+    /* version sans internet : les danses publiées avec l'Atelier sont dans le dossier */
+    const local=window.CHE_COURS&&/^https:\/\/atelier-choregraphie\.vercel\.app\/(danse\.html\?d=m:.*)$/.exec(diagram.page);
+    const src=local?new URL('atelier/'+local[1],document.baseURI):new URL(diagram.page);
     src.searchParams.set('integre','1');
     src.searchParams.set('v','voix1');
     page=make('iframe',{src:src.href,title:t('Diagramme cinétique synchronisé'),allow:'autoplay',class:'kinetic-page'});

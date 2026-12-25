@@ -1,5 +1,5 @@
-import { t, currentLanguage } from './i18n.js?v=noel4';
-import { packCourse, unpackCourse } from './lyrics.js?v=noel4';
+import { t, currentLanguage } from './i18n.js?v=noel5';
+import { packCourse, unpackCourse } from './lyrics.js?v=noel5';
 export const uid=()=>crypto.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2);
 const core={version:1,courses:[],assets:{},comments:{}};
 export const defaultSlides=[
@@ -71,6 +71,61 @@ export class OnlineApi {
       'X-Filename':encodeURIComponent(file.name),'X-Asset-Kind':kind,'X-Duration':String(duration),'X-Peaks':peaks
     }});
   }
+}
+
+/* Version sans internet : un seul cours, rangé dans le dossier avec ses fichiers (voir scripts/build-offline.mjs). */
+export class OfflineApi {
+  constructor(){this.identity={role:'student'};}
+  async login(){return this.identity;}
+  logout(){}
+  async state(){return {...structuredClone(window.CHE_COURS),role:'student'};}
+  asset(id){
+    return new Promise((resolve,reject)=>{
+      const file=window.CHE_COURS.files[id],script=document.createElement('script');
+      const fail=()=>{script.remove();reject(new Error(t('Fichier indisponible.')));};
+      if(!file)return fail();
+      script.src=file;
+      script.onerror=fail;
+      script.onload=()=>{
+        const [type,text]=window.CHE_FICHIER;
+        window.CHE_FICHIER=null;
+        script.remove();
+        resolve(new Blob([Uint8Array.from(atob(text),letter=>letter.charCodeAt(0))],{type}));
+      };
+      document.head.append(script);
+    });
+  }
+  async comment(){throw new Error(t('Les commentaires demandent internet.'));}
+}
+
+/* Fichiers du dossier sans internet : le site, le cours et ses médias. */
+export async function offlineFiles(course,state,fetchAsset,signal) {
+  const site=await fetch(new URL('hors-ligne/liste.json',document.baseURI),{signal,cache:'no-cache'});
+  if(!site.ok)throw new Error(t('Fichier indisponible.'));
+  const list=await site.json(),entries=Object.values(course.players).flat();
+  const ids=[...new Set([course.flyer,...course.slides.map(slide=>slide.image),...course.resources.map(item=>item.asset),
+    ...entries.flatMap(entry=>[entry.asset,...entry.resources.map(item=>item.asset)])])].filter(id=>state.assets[id]);
+  const files=Object.fromEntries(ids.map((id,index)=>[id,'fichiers/'+(index+1)+'.js']));
+  const data={courses:[course],assets:Object.fromEntries(ids.map(id=>[id,state.assets[id]])),comments:{},files};
+  const encoded=async id=>{
+    const blob=await fetchAsset(id,signal);
+    const url=await new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(reader.result);
+      reader.onerror=()=>reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+    return new Blob(['window.CHE_FICHIER=['+JSON.stringify(state.assets[id].mime||blob.type)+',"',url.slice(url.indexOf(',')+1),'"];']);
+  };
+  const folder='Navidad 25 de diciembre/';
+  return [
+    ...list.map(([from,to])=>({file:folder+to,id:async()=>{
+      const response=await fetch(new URL(from,document.baseURI),{signal});
+      if(!response.ok)throw new Error(t('Fichier indisponible.'));
+      return response.blob();
+    }})),
+    {file:folder+'cours.js',id:async()=>new Blob(['window.CHE_COURS='+JSON.stringify(data)+';'])},
+    ...ids.map(id=>({file:folder+files[id],id:()=>encoded(id)}))];
 }
 
 function testSound(pitch,duration) {
