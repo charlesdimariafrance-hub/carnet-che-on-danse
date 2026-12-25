@@ -12,6 +12,7 @@ const messages = {
   "Arbeau · français d’aujourd’hui": ["Arbeau · francés actual", "Arbeau · modern French"],
   "Les Sauvages · caractères anciens": ["Les Sauvages · tipografía antigua", "Les Sauvages · period type"],
   "Les Sauvages · français d’aujourd’hui": ["Les Sauvages · francés actual", "Les Sauvages · modern French"],
+  "Pas calé sur cette musique : appuie sur Lire ici quand la danse commence.": ["No está sincronizado con esta música: tocá Reproducir aquí cuando empieza la danza.", "Not timed to this music: press Play here when the dance starts."],
   "Contredanse · Les Sauvages": ["Contradanza · Les Sauvages", "Contredanse · Les Sauvages"],
   "Traverser et revenir": ["Cruzar y volver", "Cross over and back"],
   "Tours, dans un sens puis dans l’autre": ["Giros, en un sentido y luego en el otro", "Turns, one way then the other"],

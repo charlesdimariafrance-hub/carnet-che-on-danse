@@ -200,7 +200,11 @@ function bindPointer(handle,move) {
   });
 }
 
-export function openKineticPanel({diagram,transport,make,button,t,clock,title,trackTitle='',saveCues,onClose}) {
+export function openKineticPanel({diagram,transport:music,free=null,make,button,t,clock,title,trackTitle='',saveCues,onClose}) {
+  const source=()=>free?.active()?free.transport:music;
+  const transport={state:()=>source().state(),toggle:()=>source().toggle(),seek:time=>source().seek(time)};
+  const freeNote=make('p',{class:'kinetic-free',role:'note',hidden:true,
+    text:t('Pas calé sur cette musique : appuie sur Lire ici quand la danse commence.')});
   const panel=make('section',{class:diagram.page?'kinetic-window kinetic-window-embedded':'kinetic-window',
     'aria-label':t('Diagramme cinétique synchronisé')});
   const move=button(title||diagram.name,()=>{},{
@@ -242,7 +246,7 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,tr
   const knownPavane=diagram.page&&(id===pavaneId||
     (!id&&/pavane.*belle/i.test(trackTitle)&&/pavane|pavana/i.test(title||'')));
   setFigures(knownPavane?savedPavaneFigures(t):diagram.figures);
-  stage.append(page??canvas,drawer);
+  stage.append(page??canvas,freeNote,drawer);
   if(id){
     if(!figures.length)setFigureStatus('Chargement des figures…');
     const signal=AbortSignal.any([figureRequest.signal,AbortSignal.timeout(5000)]);
@@ -311,7 +315,7 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,tr
       cueStatus.textContent=diagram.cues.length?diagram.cues.length+' '+t('reprises calées'):t(diagram.timed?'Déjà calé sur cette musique.':'Tempo estimé : cale le début de chaque reprise.');
     };
     panel.append(make('div',{class:'kinetic-cues'},
-      button(t('Début d’une reprise'),()=>update([...diagram.cues,transport.state()?.time??0])),
+      button(t('Début d’une reprise'),()=>update([...diagram.cues,music.state()?.time??0])),
       button(t('Annuler'),()=>update(diagram.cues.slice(0,-1))),
       button(t('Enregistrer les repères'),async event=>{
         const control=event.currentTarget;
@@ -383,6 +387,7 @@ export function openKineticPanel({diagram,transport,make,button,t,clock,title,tr
   function tick(){
     const state=transport.state();
     if(!state){destroy();return;}
+    freeNote.hidden=state.playing||!free?.active();
     const time=clamp(state.time,0,diagram.duration);
     if(!drawer.hidden){
       const nextFigure=figures.findLastIndex(figure=>figure.t<=time+.01);

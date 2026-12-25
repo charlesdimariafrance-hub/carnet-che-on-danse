@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {normalizeCourse} from '../lib/data.mjs';
 import {cuesOf,lyricsOf,packCourse,packCues,packWords,sungWord,textOf,toResources,unpackCourse,wordsFrom} from '../public/lyrics.js';
 import {t} from '../public/i18n.js';
-import {danceBeat,danceTime,noelDances,noelDancesFor,noelDiagram,noelPage,noelTextFor} from '../public/noel-danses.js';
+import {danceBeat,danceTime,noelDances,noelDancesFor,noelDiagram,noelFollows,noelLyricsFor,noelPage} from '../public/noel-danses.js';
 
 let n=0;const uid=()=>'id-'+(++n);
 test('les paroles et les repères traversent le serveur sans perte',()=>{
@@ -55,12 +55,18 @@ test('les danseurs se déplacent sans saut et restent dans la fenêtre',()=>{
     assert.ok(diagram.figures.length>=dance.figures.length);
   }
 });
-test('le texte de Rameau est proposé avec les reprises du chœur, et tient dans les liens',()=>{
-  const text=noelTextFor('Forêts paisibles – Rameau');
-  assert.equal(text.split('Forêts paisibles').length-1,4);
-  assert.equal(noelTextFor('Pavane'),'');
-  const words=wordsFrom(text);
-  words.forEach((word,i)=>{word.start=i*1.5;word.end=i*1.5+1;});
+test('les paroles de Rameau sont calées sur l’enregistrement, et tiennent dans les liens',()=>{
+  const words=noelLyricsFor('Forêts paisibles – Rameau',291.41);
+  const text=textOf(words);
+  assert.equal(text.split('Forêts paisibles').length-1,8);
+  const timed=words.filter(word=>word.start!==null);
+  assert.ok(words.length-timed.length<8);
+  timed.forEach((word,i)=>assert.ok(word.end>word.start&&(!i||word.start>timed[i-1].start&&word.start>=timed[i-1].end-.001),word.text));
+  assert.ok(timed[0].start>152&&timed.at(-1).end<291);
+  assert.ok(Math.abs(words.find(word=>word.text==='l’innocence').start-216)<1);
+  assert.equal(words[sungWord(words,216.5).index].text,'l’innocence');
+  assert.ok(noelLyricsFor('Forêts paisibles',200).every(word=>word.start===null));
+  assert.deepEqual(noelLyricsFor('Pavane',291.4),[]);
   const entry={resources:toResources('lyrics',packWords(words),uid)};
   assert.equal(textOf(lyricsOf(entry)),text);
 });
@@ -98,10 +104,13 @@ test('le rond de trois pas suit l’enregistrement de Bolbec, pause instrumental
   assert.ok(Math.atan2(Math.sin(delta),Math.cos(delta))<-1,'la marche va vers la droite des danseurs');
   assert.ok(!noelDiagram(dance,{end:100},key=>key).timed);
 });
-test('contredanse et bourrée : proposées pour leur enregistrement, figures dans l’ordre et traduites',()=>{
-  assert.deepEqual(noelDancesFor("COCANHA - M'an dit Martin",179.52).map(d=>d.id),['bourree']);
-  assert.deepEqual(noelDancesFor('Rameau - Les sauvages (Forêts paisibles)',291.45).map(d=>d.id),['contredanse']);
-  assert.deepEqual(noelDancesFor('Bourrée · Peldrút',187.4),[]);
+test('contredanse et bourrée : calées sur leur enregistrement, libres sur un autre, figures dans l’ordre et traduites',()=>{
+  const [bourree]=noelDancesFor("COCANHA - M'an dit Martin"),[contredanse]=noelDancesFor('Rameau - Les sauvages (Forêts paisibles)');
+  assert.equal(bourree.id,'bourree');assert.equal(contredanse.id,'contredanse');
+  assert.deepEqual(noelDancesFor('Peldrút · Lo quintal e Lo Peiron').map(d=>d.id),['bourree']);
+  assert.ok(noelFollows(bourree,179.52)&&!noelFollows(bourree,187.4));
+  const [cercle]=noelDancesFor('Cercle circassien 1');
+  assert.ok(!noelFollows(cercle,200,noelDiagram(cercle,{end:200},key=>key))&&noelFollows(cercle,200,noelDiagram(cercle,{cues:[4],end:200},key=>key)));
   for(const dance of noelDances.filter(dance=>dance.page)){
     const {figures,page}=noelPage(dance,key=>key);
     assert.match(page,/danse\.html\?d=m:[a-z-]+$/);

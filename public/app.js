@@ -1,13 +1,13 @@
-import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=noel1';
-import {cuesOf, isHiddenKind, lyricsOf, openLyricsPanel, packCues, packWords, toResources, wordsFrom} from './lyrics.js?v=noel1';
-import {noelDancesFor, noelDiagram, noelPage, noelTextFor} from './noel-danses.js?v=noel1';
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=noel1';
+import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=noel2';
+import {cuesOf, isHiddenKind, lyricsOf, openLyricsPanel, packCues, packWords, toResources, wordsFrom} from './lyrics.js?v=noel2';
+import {noelDancesFor, noelDiagram, noelFollows, noelLyricsFor, noelPage} from './noel-danses.js?v=noel2';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=noel2';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
 import {coursePart,courseFields,practiceFields,resourceKindFields,courseWithEdit,visiblePracticeLoop} from './course-edits.js?v=apply1';
 import {coursesByMonth} from './course-menu.js?v=course-menu1';
 import {audioDownloadList,buildAudioZip,downloadStem} from './audio-zip.js?v=course-zip1';
 import {markColors, practiceRange, trackBarSlots} from './practice.js?v=compact1';
-import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=noel1';
+import {OnlineApi, DemoApi, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=noel2';
 
 import { mapOrigin } from './map-origin.js?v=rythme';
 import { mountHero } from './hero.js?v=rythme';
@@ -438,8 +438,14 @@ function hasLabanBranles(item){
 /* Diagrammes de la classe de Noël : seulement dans le cours du 25 décembre 2026. */
 function builtInDiagrams(item){
   if(course()?.date!=='2026-12-25')return [];
-  return noelDancesFor([item.title,state.assets[item.asset]?.name].filter(Boolean).join(' '),state.assets[item.asset]?.duration)
+  return noelDancesFor([item.title,state.assets[item.asset]?.name].filter(Boolean).join(' '))
     .map(dance=>({kind:'diagram',title:t(dance.title),url:'',asset:'',dance}));
+}
+
+/* Paroles prêtes de la classe de Noël, tant que le professeur n'a rien enregistré à la place. */
+function builtInLyrics(item){
+  if(course()?.date!=='2026-12-25')return [];
+  return noelLyricsFor([item.title,state.assets[item.asset]?.name].filter(Boolean).join(' '),trackDuration(item));
 }
 
 const trackResourceGroups={
@@ -1918,7 +1924,7 @@ function renderTrack(key,list,item,index,editing) {
       .map(([kind,{label}])=>button(label,()=>trackResources(item,kind,u),{'aria-haspopup':'dialog'})));
   const diagramCheck=check(t('Diagramme synchronisé'),false,enabled=>setKineticDiagram(u,enabled));
   u.diagramToggle=diagramCheck.querySelector('input');
-  if(teacher||lyricsOf(item).length){
+  if(teacher||lyricsOf(item).length||builtInLyrics(item).length){
     const lyrics=button(t('Paroles'),()=>openLyrics(u,lyrics));
     resourceButtons.append(lyrics);
   }
@@ -2101,9 +2107,7 @@ function openLyrics(track,control) {
   lyricsSession?.destroy();
   const {entry}=track;
   let words=(isAdmin()&&lyricsDrafts.get(entry.id))||lyricsOf(entry);
-  // Texte proposé au professeur seulement, tant que rien n'est enregistré.
-  if(!words.length&&isAdmin()&&course()?.date==='2026-12-25')
-    words=wordsFrom(noelTextFor([entry.title,state.assets[entry.asset]?.name].filter(Boolean).join(' ')));
+  if(!words.length)words=builtInLyrics(entry);
   lyricsSession=openLyricsPanel({
     words,
     transport:trackTransport(track),make,button,t,clock,title:itemTitle(entry),
@@ -2123,6 +2127,22 @@ function openLyrics(track,control) {
   });
 }
 
+/* Horloge propre à un diagramme qui n'est pas calé sur la musique du morceau. */
+function freeTransport(track,duration=Infinity) {
+  let from=0,since=0,playing=false;
+  const time=()=>Math.min(duration,from+(playing?(performance.now()-since)/1000:0));
+  const start=()=>{since=performance.now();};
+  return {
+    state(){
+      if(!track.card.isConnected)return null;
+      if(playing&&time()>=duration){from=duration;playing=false;}
+      return {playing,time:time(),rate:1,disabled:false};
+    },
+    toggle(){from=time()>=duration?0:time();playing=!playing;start();},
+    seek(next){from=Math.max(0,Math.min(duration,next));start();}
+  };
+}
+
 async function syncKineticDiagram(track,selectedResource) {
   closeKineticDiagram();
   track.diagramToggle.checked=true;
@@ -2137,12 +2157,15 @@ async function syncKineticDiagram(track,selectedResource) {
   kineticSession=session;
   try{
     const practice=track.entry.practice??{};
-    const diagram=source.dance?.page?noelPage(source.dance,t):source.dance?noelDiagram(source.dance,{cues:cuesOf(track.entry),bpm:practice.bpm,
-      phase:practice.phase??track.entry.start??0,end:trackDuration(track.entry)},t):
+    const cues=cuesOf(track.entry);
+    const diagram=source.dance?.page?noelPage(source.dance,t):source.dance?noelDiagram(source.dance,{cues,bpm:cues.length?practice.bpm:0,
+      end:trackDuration(track.entry)},t):
       await loadDiagram(source,(id,signal)=>client.asset(id,signal),controller.signal);
     if(kineticSession!==session||!track.card.isConnected)return;
     session.panel=openKineticPanel({diagram,make,button,t,clock,title:source.title||diagram.name,trackTitle:itemTitle(track.entry),
       transport:trackTransport(track),
+      free:source.dance?{transport:freeTransport(track,source.dance.duration),
+        active:()=>!noelFollows(source.dance,trackDuration(track.entry),diagram)}:null,
       saveCues:source.dance&&!source.dance.page&&isAdmin()?(cues,report)=>applyCoursePart(track,resourceKindFields('cues'),
         cues.length?toResources('cues',packCues(cues),uid):[],report):null,
       onClose(restoreFocus){

@@ -102,7 +102,7 @@ export const noelDances=[
     [251.93,"Dos-à-dos"],
     [257.78,"Chaîne anglaise et conversion"],
     [267.28,"Dernier refrain : traverser et revenir"]]},
-  {id:'bourree',title:'Bourrée du Berry',match:/\bbourrees?\b|cocanha|m['\s]?an dit martin/,
+  {id:'bourree',title:'Bourrée du Berry',match:/\bbourrees?\b|cocanha|m['\s]?an dit martin|peldrut|lo quintal|peiron/,
     page:'https://atelier-choregraphie.vercel.app/danse.html?d=m:bourree-du-berry',duration:179.5,figures:[
     [2.88,"Avant-seuls"],
     [14.75,"Avant-seuls, tour à gauche puis à droite"],
@@ -121,9 +121,11 @@ export const noelDances=[
     [166.74,"Quatre serpents, une femme devant"]]},
 ];
 const plain=text=>text.normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/[’]/g,"'").toLowerCase();
-/* Une danse calée sur un enregistrement n'est proposée que pour cet enregistrement. */
-export const noelDancesFor=(name,duration=0)=>noelDances.filter(dance=>dance.match.test(plain(name))
-  &&(!dance.page||!duration||Math.abs(dance.duration-duration)<2));
+export const noelDancesFor=name=>noelDances.filter(dance=>dance.match.test(plain(name)));
+/* Une danse de l'Atelier ne suit le Player que sur l'enregistrement pour lequel elle a été calée ;
+   sur une autre musique, elle avance avec sa propre horloge. */
+export const noelFollows=(dance,duration,diagram)=>
+  dance.page?Math.abs(dance.duration-duration)<2:Boolean(diagram.cues.length||diagram.timed);
 export const noelPage=(dance,t)=>({page:dance.page,name:t(dance.title),duration:Infinity,
   figures:dance.figures.map(([time,name])=>({t:time,name:t(name)}))});
 
@@ -202,17 +204,47 @@ export function noelDiagram(dance,{cues=[],bpm,phase=0,end=0},t) {
 }
 
 /* Rameau, Les Indes galantes, « Les Sauvages » ; livret de Louis Fuzelier (mort en 1752), domaine public.
-   Le chœur reprend le refrain après chaque passage de Zima et Adario. */
-const refrain=`Forêts paisibles,
-Jamais un vain désir ne trouble ici nos cœurs.
-S’ils sont sensibles,
-Fortune, ce n’est pas au prix de tes faveurs.`;
-const foretsPaisibles=[refrain,refrain,`Dans nos retraites,
-Grandeur, ne viens jamais
-Offrir tes faux attraits !
-Ciel, tu les as faites
-Pour l’innocence et pour la paix.`,refrain,`Jouissons dans nos asiles,
-Jouissons des biens tranquilles !
-Ah ! peut-on être heureux
-Quand on forme d’autres vœux ?`,refrain].join('\n\n');
-export const noelTextFor=name=>/forets? paisibles?|indes galantes|les sauvages/.test(plain(name))?foretsPaisibles:'';
+   Texte tel qu'il est chanté (les reprises de la partition comprises), un vers par ligne.
+   Mot : [ligne, texte, début, fin] en secondes, pour l'enregistrement de 4 min 51 : tout est joué
+   sans chant jusqu'à 2 min 32, puis refrain, refrain, retraites, refrain, asiles, refrain. */
+const sauvages={duration:291.45,words:[
+  [0,"Forêts",152.98,153.68],[0,"paisibles,",153.68,154.9],
+  [1,"Forêts",155.75,156.27],[1,"paisibles,",156.27,157.66],
+  [2,"Jamais",157.85,159.09],[2,"un",159.09,159.43],[2,"vain",159.43,159.79],[2,"désir",159.79,160.5],[2,"ne",160.5,160.84],[2,"trouble",160.84,161.19],[2,"ici",161.19,161.89],[2,"nos",161.89,162.24],[2,"cœurs.",162.24,162.96],
+  [3,"S’ils",163.68,164.37],[3,"sont",164.37,164.72],[3,"sensibles,",164.72,166.09],
+  [4,"S’ils",166.44,167.11],[4,"sont",167.11,167.46],[4,"sensibles,",167.46,168.71],
+  [5,"Fortune,",168.89,170.31],[5,"ce",170.67,171.0],[5,"n’est",171.0,171.34],[5,"pas",171.34,171.7],[5,"au",171.7,172.06],[5,"prix",172.06,172.42],[5,"de",172.42,172.78],[5,"tes",172.78,173.32],[5,"faveurs.",173.32,174.59],
+  [7,"Forêts",175.46,176.14],[7,"paisibles,",176.14,177.38],
+  [8,"Forêts",178.23,178.77],[8,"paisibles,",178.77,180.2],
+  [9,"Jamais",180.38,181.6],[9,"un",181.6,181.95],[9,"vain",181.95,182.31],[9,"désir",182.31,183.02],[9,"ne",183.02,183.37],[9,"trouble",183.37,183.73],[9,"ici",183.73,184.45],[9,"nos",184.45,184.81],[9,"cœurs.",184.81,185.53],
+  [10,"S’ils",186.22,186.92],[10,"sont",186.92,187.27],[10,"sensibles,",187.27,188.66],
+  [11,"S’ils",189.01,189.73],[11,"sont",189.73,190.09],[11,"sensibles,",190.09,191.34],
+  [12,"Fortune,",191.52,192.96],[12,"ce",193.31,193.67],[12,"n’est",193.67,194.03],[12,"pas",194.03,194.4],[12,"au",194.4,194.77],[12,"prix",194.77,195.13],[12,"de",195.13,195.49],[12,"tes",195.49,196.03],[12,"faveurs.",196.03,197.29],
+  [14,"Dans",197.65,198.41],[14,"nos",198.41,198.8],[14,"retraites,",198.8,200.28],
+  [15,"Dans",200.64,201.36],[15,"nos",201.36,201.73],[15,"retraites,",201.73,203.21],
+  [16,"Grandeur,",203.57,204.67],[16,"ne",204.67,205.03],[16,"viens",205.03,205.38],[16,"jamais",205.38,206.1],
+  [17,"offrir",206.1,206.82],[17,"tes",206.82,207.17],[17,"faux",207.17,207.53],[17,"attraits",207.53,208.63],[17,"!"],
+  [18,"Ciel",209.35,210.07],[18,"!"],[18,"Ciel",210.79,211.53],[18,"!"],
+  [19,"tu",212.28,213.02],[19,"les",213.02,213.58],[19,"as",213.58,213.76],[19,"faites",213.76,214.87],
+  [20,"Pour",215.23,215.9],[20,"l’innocence",215.9,217.75],[20,"et",218.45,218.8],[20,"pour",218.8,219.34],[20,"la",219.34,219.52],[20,"paix.",219.52,220.59],
+  [22,"Forêts",221.46,222.14],[22,"paisibles,",222.14,223.33],
+  [23,"Forêts",224.22,224.72],[23,"paisibles,",224.72,226.2],
+  [24,"Jamais",226.39,227.63],[24,"un",227.63,227.97],[24,"vain",227.97,228.33],[24,"désir",228.33,229.03],[24,"ne",229.03,229.37],[24,"trouble",229.37,229.72],[24,"ici",229.72,230.43],[24,"nos",230.43,230.81],[24,"cœurs.",230.81,231.53],
+  [25,"S’ils",232.2,232.9],[25,"sont",232.9,233.24],[25,"sensibles,",233.24,234.63],
+  [26,"S’ils",234.96,235.68],[26,"sont",235.68,236.04],[26,"sensibles,",236.04,237.27],
+  [27,"Fortune,",237.45,238.85],[27,"ce",239.19,239.55],[27,"n’est",239.55,239.91],[27,"pas",239.91,240.26],[27,"au",240.26,240.61],[27,"prix",240.61,240.94],[27,"de",240.94,241.28],[27,"tes",241.28,241.8],[27,"faveurs.",241.8,242.94],
+  [29,"Jouissons",243.28,245.3],[29,"dans",245.3,245.92],[29,"nos",245.92,246.57],[29,"asiles,",246.57,248.3],
+  [30,"Jouissons",248.64,250.64],[30,"des",250.64,251.29],[30,"biens",251.29,252.01],[30,"tranquilles",252.01,253.79],[30,"!"],
+  [31,"Ah",254.17,255.27],[31,"!"],[31,"peut-on",255.63,257.09],[31,"être",257.09,258.39],[31,"heureux",258.39,259.67],
+  [32,"Quand",260.02,260.76],[32,"on",260.76,261.46],[32,"forme",261.46,262.92],[32,"d’autres",262.92,264.38],[32,"vœux",264.38,265.47],[32,"?"],
+  [34,"Forêts",267.81,268.52],[34,"paisibles,",268.52,269.76],
+  [35,"Forêts",270.65,271.18],[35,"paisibles,",271.18,272.61],
+  [36,"Jamais",272.78,274.02],[36,"un",274.02,274.38],[36,"vain",274.38,274.74],[36,"désir",274.74,275.44],[36,"ne",275.44,275.8],[36,"trouble",275.8,276.15],[36,"ici",276.15,276.87],[36,"nos",276.87,277.22],[36,"cœurs.",277.22,277.93],
+  [37,"S’ils",278.64,279.35],[37,"sont",279.35,279.7],[37,"sensibles,",279.7,281.12],
+  [38,"S’ils",281.48,282.19],[38,"sont",282.19,282.54],[38,"sensibles,",282.54,283.79],
+  [39,"Fortune,",283.96,285.38],[39,"ce",285.74,286.09],[39,"n’est",286.09,286.45],[39,"pas",286.45,286.8],[39,"au",286.8,287.16],[39,"prix",287.16,287.51],[39,"de",287.51,287.87],[39,"tes",287.87,288.4],[39,"faveurs.",288.4,289.64]]};
+export function noelLyricsFor(name,duration=0) {
+  if(!/forets? paisibles?|indes galantes|les sauvages/.test(plain(name)))return [];
+  const timed=Math.abs(duration-sauvages.duration)<2;
+  return sauvages.words.map(([line,text,start=null,end=null])=>({line,text,start:timed?start:null,end:timed?end:null}));
+}
