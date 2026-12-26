@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {normalizeCourse} from '../lib/data.mjs';
 import {cuesOf,lyricsOf,packCourse,packCues,packWords,sungWord,textOf,toResources,unpackCourse,wordsFrom} from '../public/lyrics.js';
 import {t} from '../public/i18n.js';
-import {danceBeat,danceTime,noelDances,noelDancesFor,noelDiagram,noelFollows,noelEncore,noelLyricsFor,noelOriginFor,noelPage,noelSinging} from '../public/noel-danses.js';
+import {danceBeat,danceTime,noelDances,noelDancesFor,noelDiagram,noelFollows,noelEncore,noelLyricsFor,noelOriginFor,noelPage,noelSinging,noelTitle} from '../public/noel-danses.js';
 
 let n=0;const uid=()=>'id-'+(++n);
 test('les paroles et les repères traversent le serveur sans perte',()=>{
@@ -160,4 +160,16 @@ test('sur la quatrième reprise de l’Official, le premier couplet et le refrai
   assert.equal(noelEncore(name,123.67,all),all);
   assert.equal(noelEncore('Pavane',123.67,words),words);
   assert.equal(noelEncore(name,123.67,words.slice(0,5)).length,5);
+});
+
+test('les deux cercles circassiens suivent la musique relevée par le professeur',()=>{
+  const dance=noelDances.find(item=>item.id==='cercle'),sections=(name,end,cues=[])=>
+    noelDiagram(dance,{end,name,cues},value=>value).figures.filter(figure=>figure.section).map(figure=>figure.t);
+  const macadam=sections("Macadam' pyjama (Cercle circassien)",215.4),plard=sections('cercle',264.3);
+  assert.equal(macadam[0],2.4);assert.ok(Math.abs(macadam[1]-30.8)<.1);assert.ok(macadam.length>=7);
+  assert.equal(plard[0],4.8);assert.ok(Math.abs(plard[1]-31.5)<.1);
+  assert.equal(sections('cercle',264.3,[6,33])[0],6);
+  assert.deepEqual(noelDancesFor('cercle').map(item=>item.id),['cercle']);
+  assert.equal(noelTitle('cercle',264.3),'Cercle de Monsieur Plard, à Gennetines');
+  assert.equal(noelTitle('Cercle circassien',264.3),'Cercle circassien');
 });

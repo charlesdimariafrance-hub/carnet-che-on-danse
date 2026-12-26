@@ -40,7 +40,7 @@ const messages = {
   "Quelques lignes": ["Algunas líneas", "A few lines"],
   "Tout le texte": ["Todo el texto", "Full text"],
   "Régler": ["Ajustar", "Adjust"],
-  "Opacité du fond": ["Opacidad del fondo", "Background opacity"],
+  "Opacité des paroles": ["Opacidad de la letra", "Lyrics opacity"],
   "Texte des paroles": ["Texto de la letra", "Lyrics text"],
   "Paroles, une ligne chantée par ligne": ["Letra, un verso cantado por línea", "Lyrics, one sung line per row"],
   "Utiliser ce texte": ["Usar este texto", "Use this text"],

@@ -73,7 +73,9 @@ export const noelDances=[
     [0,'Double à gauche, double à droite'],[8,'Double à gauche, double à droite'],[16,'Six simples à gauche'],
     [28,'Pied en l’air gauche, droit, petit saut : A passe dehors, B dedans, face à face'],
     [31,'A rouvre les bras et prend la main du B suivant']]},
-  {id:'cercle',title:'Cercle circassien',match:/circassi/,beats:64,bpm:116,figures:[
+  {id:'cercle',title:'Cercle circassien',match:/circassi|\bcercle\b|plard/,beats:64,bpm:116,
+    /* premier tour et tempo relevés par le professeur : Macadam' pyjama (0:02 à 0:30), Monsieur Plard (0:04 à 0:31) */
+    turns:[{match:/macadam/,duration:215,start:2.4,bpm:135.1},{match:/\bcercle\b|plard/,duration:264,start:4.8,bpm:143.7}],figures:[
     [0,'Tous au centre et retour, deux fois'],[16,'B au centre et retour'],[24,'A au centre, puis vers le B de gauche'],
     [32,'Tourner à deux'],[48,'Promenade, B à l’extérieur'],[61,'Reformer le cercle']]},
   {id:'chapelloise',title:'Chapelloise · séquence 1',match:/chapell?oise|la perdue|cailloux? blancs?/,beats:32,bpm:114,figures:[
@@ -174,15 +176,20 @@ export function danceTime(beat,beats,cues,bpm,phase=0) {
   return cues[Math.min(cycle,last)]+(Math.max(0,cycle-last)+beat%beats/beats)*gap;
 }
 
-export function noelDiagram(dance,{cues=[],bpm,phase=0,end=0},t) {
-  const tempo=bpm||dance.bpm;
+/* Le morceau noté « cercle » dans le cours de Noël. */
+export const noelTitle=(title,duration=0)=>plain(title).trim()==='cercle'&&Math.abs(duration-264)<2?'Cercle de Monsieur Plard, à Gennetines':title;
+
+export function noelDiagram(dance,{cues=[],bpm,phase=0,end=0,name=''},t) {
+  const turn=dance.turns?.find(item=>item.match.test(plain(name))&&Math.abs(item.duration-end)<2);
+  const tempo=bpm||turn?.bpm||dance.bpm;
   const pose=poses[dance.id];
   const dancers=pose(0,0).map((dancer,index)=>({id:'d'+index,index,size:3.6,keys:[],
     label:dancer.r,color:dancer.r!=='B'?'#a8262f':'#285d8b'}));
   let current=[...cues],lastTime=NaN,cached;
   const recording=dance.recordings?.find(({duration})=>Math.abs(duration-end)<.6)?.anchors;
-  const beatAt=time=>recording&&!current.length?timelineBeat(recording,time):danceBeat(time,dance.beats,current,tempo,phase);
-  const timeAt=beat=>recording&&!current.length?timelineTime(recording,beat):danceTime(beat,dance.beats,current,tempo,phase);
+  const starts=()=>current.length||!turn?current:[turn.start];
+  const beatAt=time=>recording&&!current.length?timelineBeat(recording,time):danceBeat(time,dance.beats,starts(),tempo,phase);
+  const timeAt=beat=>recording&&!current.length?timelineTime(recording,beat):danceTime(beat,dance.beats,starts(),tempo,phase);
   const diagram={name:dance.title,duration:Infinity,nodes:new Map(dancers.map(node=>[node.id,node])),dancers,figures:[],
     position(node,time){
       if(time!==lastTime){
@@ -194,7 +201,7 @@ export function noelDiagram(dance,{cues=[],bpm,phase=0,end=0},t) {
       return {x:50+x*39,y:50+y*39,angle:Math.atan2(Math.cos(f),Math.sin(f))*180/Math.PI};
     },
     get cues(){return current;},
-    get timed(){return Boolean(recording)&&!current.length;},
+    get timed(){return Boolean(recording||turn)&&!current.length;},
     setCues(next){
       current=[...next].sort((a,b)=>a-b);
       lastTime=NaN;

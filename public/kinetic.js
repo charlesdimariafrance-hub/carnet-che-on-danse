@@ -275,7 +275,8 @@ export function openKineticPanel({diagram,transport:music,free=null,make,button,
     'aria-label':t('Opacité du diagramme'),oninput:event=>setOpacity(event.target.value)});
   const opacityValue=make('output');
   function setOpacity(value){
-    stage.style.setProperty('--kinetic-opacity',String(Number(value)/100));
+    panel.style.setProperty('--kinetic-opacity',String(Number(value)/100));
+    panel.classList.toggle('kinetic-faint',Number(value)<=25);
     opacityValue.textContent=value+' %';
     try{localStorage.setItem('che.kinetic.opacity',String(value));}catch{}
   }
@@ -315,7 +316,7 @@ export function openKineticPanel({diagram,transport:music,free=null,make,button,
   };
   setOpacity(opacity.value);
   panel.append(make('div',{class:'kinetic-heading'},move,figuresButton,close),stage,
-    make('div',{class:'kinetic-footer'},play,elapsed,make('label',{},
+    make('div',{class:'kinetic-footer'},play,elapsed,make('label',{class:'kinetic-opacity'},
       make('span',{class:'kinetic-opacity-label',text:t('Opacité du diagramme')}),opacity,opacityValue)),
     page?make('label',{class:'kinetic-voice',title:voiceLabel},
       make('span',{text:voiceLabel}),voiceSlider,voiceValue):'');

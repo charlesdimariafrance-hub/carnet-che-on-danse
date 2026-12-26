@@ -118,11 +118,12 @@ export function openLyricsPanel({words:initial,transport,make,button,t,clock,tit
   const stage=make('div',{class:'lyrics-stage'},text);
   const play=button(t('Lire'),()=>transport.toggle(),{class:'primary'});
   const elapsed=make('output',{class:'kinetic-time'});
-  const opacity=make('input',{type:'range',min:5,max:100,value:stored('che.lyrics.opacity',55),
-    'aria-label':t('Opacité du fond'),oninput:()=>setOpacity()});
+  const opacity=make('input',{type:'range',min:5,max:100,value:stored('che.lyrics.fade',85),
+    'aria-label':t('Opacité des paroles'),oninput:()=>setOpacity()});
   function setOpacity(){
-    panel.style.setProperty('--lyrics-opacity',opacity.value+'%');
-    store('che.lyrics.opacity',opacity.value);
+    panel.style.setProperty('--kinetic-opacity',String(opacity.value/100));
+    panel.classList.toggle('kinetic-faint',Number(opacity.value)<=25);
+    store('che.lyrics.fade',opacity.value);
   }
   function resizeText(change){
     size=clamp(size+change,15,60);
@@ -277,8 +278,8 @@ export function openLyricsPanel({words:initial,transport,make,button,t,clock,tit
   }
   drag(move,(g,x,y)=>layout({...g,left:g.left+x,top:g.top+y}));
   panel.append(make('div',{class:'kinetic-heading'},move,smaller,larger,view,adjust,close),stage,tools,
-    make('div',{class:'kinetic-footer'},play,elapsed,make('label',{},
-      make('span',{class:'kinetic-opacity-label',text:t('Opacité du fond')}),opacity)));
+    make('div',{class:'kinetic-footer'},play,elapsed,make('label',{class:'kinetic-opacity'},
+      make('span',{class:'kinetic-opacity-label',text:t('Opacité des paroles')}),opacity)));
   for(const edge of ['n','ne','e','se','s','sw','w','nw']){
     const handle=button('',()=>{},{class:'kinetic-handle',dataset:{edge},'aria-label':t('Redimensionner les paroles')+' '+edge.toUpperCase()});
     drag(handle,(g,x,y)=>{

@@ -1,15 +1,15 @@
-import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=noel7';
-import {cuesOf, isHiddenKind, lyricsOf, openLyricsPanel, packCues, packWords, toResources, wordsFrom} from './lyrics.js?v=noel7';
-import {noelDancesFor, noelDiagram, noelEncore, noelFollows, noelLyricsFor, noelOriginFor, noelPage, noelSinging} from './noel-danses.js?v=noel7';
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=noel7';
+import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=noel8';
+import {cuesOf, isHiddenKind, lyricsOf, openLyricsPanel, packCues, packWords, toResources, wordsFrom} from './lyrics.js?v=noel8';
+import {noelDancesFor, noelDiagram, noelEncore, noelFollows, noelLyricsFor, noelOriginFor, noelPage, noelSinging, noelTitle} from './noel-danses.js?v=noel8';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=noel8';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
 import {coursePart,courseFields,practiceFields,resourceKindFields,courseWithEdit,visiblePracticeLoop} from './course-edits.js?v=apply1';
 import {coursesByMonth} from './course-menu.js?v=course-menu1';
 import {audioDownloadList,buildAudioZip,downloadStem} from './audio-zip.js?v=course-zip1';
 import {markColors, practiceRange, trackBarSlots} from './practice.js?v=compact1';
-import {OnlineApi, DemoApi, OfflineApi, offlinePage, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=noel7';
+import {OnlineApi, DemoApi, OfflineApi, offlinePage, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=noel8';
 
-import { mapOrigin } from './map-origin.js?v=noel7';
+import { mapOrigin } from './map-origin.js?v=noel8';
 import { mountHero } from './hero.js?v=rythme';
 import { hasVisited, resumeVisit, startVisit, finishVisit, startReview, resumeReview, finishReview, visitPhase, visitPoint, tourSubtitle, tourDiagramElapsed, narrate, stopNarration } from './tour.js?v=visite-partagee';
 
@@ -101,7 +101,10 @@ function formatDate(date,locale=interfaceLocale()) {
   const value=new Date(date+'T12:00:00');
   return Number.isNaN(value.getTime())?date:new Intl.DateTimeFormat(locale,{day:'numeric',month:'long',year:'numeric'}).format(value);
 }
-const itemTitle=item=>item.title||state.assets[item.asset]?.name.replace(/\.[^.]+$/,'')||t('Morceau');
+const itemTitle=item=>{
+  const name=item.title||state.assets[item.asset]?.name.replace(/\.[^.]+$/,'')||t('Morceau');
+  return course()?.date===noelDate?noelTitle(name,state.assets[item.asset]?.duration):name;
+};
 const isAdmin=()=>api.identity?.role==='admin';
 const course=()=>draft||state.courses.find(c=>c.id===selected);
 const playerSettings=(key,useCountdown=true)=>({count:useCountdown&&playbackOptions[key].enabled?5:0,audible:playbackOptions[key].audible});
@@ -2206,7 +2209,7 @@ async function syncKineticDiagram(track,selectedResource) {
     const practice=track.entry.practice??{};
     const cues=cuesOf(track.entry);
     const diagram=source.dance?.page?noelPage(source.dance,t):source.dance?noelDiagram(source.dance,{cues,bpm:cues.length?practice.bpm:0,
-      end:trackDuration(track.entry)},t):
+      end:trackDuration(track.entry),name:[track.entry.title,state.assets[track.entry.asset]?.name].filter(Boolean).join(' ')},t):
       await loadDiagram(source,(id,signal)=>client.asset(id,signal),controller.signal);
     if(kineticSession!==session||!track.card.isConnected)return;
     session.panel=openKineticPanel({diagram,make,button,t,clock,title:source.title||diagram.name,trackTitle:itemTitle(track.entry),
