@@ -173,3 +173,12 @@ test('les deux cercles circassiens suivent la musique relevée par le professeur
   assert.equal(noelTitle('cercle',264.3),'Cercle de Monsieur Plard, à Gennetines');
   assert.equal(noelTitle('Cercle circassien',264.3),'Cercle circassien');
 });
+
+test('la Chapelloise sur Cailloux blancs reste carrée jusqu’à la fin',()=>{
+  const starts=noelDiagram(noelDances.find(item=>item.id==='chapelloise'),{end:318.07,name:'Cailloux blancs (Chapelloise) (1)'},value=>value)
+    .figures.filter(figure=>figure.section).map(figure=>figure.t);
+  assert.equal(starts[0],7.73);
+  assert.equal(Math.floor(starts[2]),37);
+  assert.ok(Math.abs(starts[12]-184.96)<.05);
+  assert.ok(starts.length>=20);
+});

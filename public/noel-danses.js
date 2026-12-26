@@ -78,7 +78,9 @@ export const noelDances=[
     turns:[{match:/macadam/,duration:215,start:2.4,bpm:135.1},{match:/\bcercle\b|plard/,duration:264,start:4.8,bpm:143.7}],figures:[
     [0,'Tous au centre et retour, deux fois'],[16,'B au centre et retour'],[24,'A au centre, puis vers le B de gauche'],
     [32,'Tourner à deux'],[48,'Promenade, B à l’extérieur'],[61,'Reformer le cercle']]},
-  {id:'chapelloise',title:'Chapelloise · séquence 1',match:/chapell?oise|la perdue|cailloux? blancs?/,beats:32,bpm:114,figures:[
+  {id:'chapelloise',title:'Chapelloise · séquence 1',match:/chapell?oise|la perdue|cailloux? blancs?/,beats:32,bpm:114,
+    /* Cailloux blancs : pulsation mesurée sur l'enregistrement, stable jusqu'à la fin (0:37 = fin du deuxième tour) */
+    turns:[{match:/cailloux? blancs?/,duration:318,start:7.73,bpm:130}],figures:[
     [0,'Quatre pas en avant, demi-tour'],[4,'Quatre pas à reculons'],[8,'Revenir de la même façon'],
     [16,'Vers l’autre, puis on s’écarte'],[20,'Changer de place'],[24,'Vers l’autre, puis on s’écarte'],
     [28,'B passe sous le bras, A avance']]},

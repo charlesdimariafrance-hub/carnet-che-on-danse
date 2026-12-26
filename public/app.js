@@ -1,15 +1,15 @@
-import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=noel8';
-import {cuesOf, isHiddenKind, lyricsOf, openLyricsPanel, packCues, packWords, toResources, wordsFrom} from './lyrics.js?v=noel8';
-import {noelDancesFor, noelDiagram, noelEncore, noelFollows, noelLyricsFor, noelOriginFor, noelPage, noelSinging, noelTitle} from './noel-danses.js?v=noel8';
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=noel8';
+import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=noel9';
+import {cuesOf, isHiddenKind, lyricsOf, openLyricsPanel, packCues, packWords, toResources, wordsFrom} from './lyrics.js?v=noel9';
+import {noelDancesFor, noelDiagram, noelEncore, noelFollows, noelLyricsFor, noelOriginFor, noelPage, noelSinging, noelTitle} from './noel-danses.js?v=noel9';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=noel9';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
 import {coursePart,courseFields,practiceFields,resourceKindFields,courseWithEdit,visiblePracticeLoop} from './course-edits.js?v=apply1';
 import {coursesByMonth} from './course-menu.js?v=course-menu1';
 import {audioDownloadList,buildAudioZip,downloadStem} from './audio-zip.js?v=course-zip1';
 import {markColors, practiceRange, trackBarSlots} from './practice.js?v=compact1';
-import {OnlineApi, DemoApi, OfflineApi, offlinePage, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=noel8';
+import {OnlineApi, DemoApi, OfflineApi, offlinePage, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=noel9';
 
-import { mapOrigin } from './map-origin.js?v=noel8';
+import { mapOrigin } from './map-origin.js?v=noel9';
 import { mountHero } from './hero.js?v=rythme';
 import { hasVisited, resumeVisit, startVisit, finishVisit, startReview, resumeReview, finishReview, visitPhase, visitPoint, tourSubtitle, tourDiagramElapsed, narrate, stopNarration } from './tour.js?v=visite-partagee';
 
