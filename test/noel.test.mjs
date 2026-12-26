@@ -36,7 +36,7 @@ test('les repères de chaque musique commandent la même danse',()=>{
   assert.equal(danceBeat(2,32,[10,20],120),0);
   for(const beat of [0,7,40,100])assert.ok(Math.abs(danceBeat(danceTime(beat,32,[10,20,34],120),32,[10,20,34],120)-beat)<1e-6);
   assert.deepEqual(noelDancesFor('Cercle Circassien 2').map(d=>d.id),['cercle']);
-  assert.deepEqual(noelDancesFor('Cailloux blancs').map(d=>d.id),['chapelloise']);
+  assert.deepEqual(noelDancesFor('Cailloux blancs').map(d=>d.id),['chapelloise-doublee','chapelloise']);
   assert.deepEqual(noelDancesFor('Branle de l’Official').map(d=>d.id),['official','official-changement']);
   assert.deepEqual(noelDancesFor('Pavane'),[]);
 });
@@ -181,4 +181,18 @@ test('la Chapelloise sur Cailloux blancs reste carrée jusqu’à la fin',()=>{
   assert.equal(Math.floor(starts[2]),37);
   assert.ok(Math.abs(starts[12]-184.96)<.05);
   assert.ok(starts.length>=20);
+});
+
+test('la Chapelloise doublée fait un tour de 0:07 à 0:37 et enchaîne sans saut',()=>{
+  const dance=noelDances.find(item=>item.id==='chapelloise-doublee');
+  const make=cues=>noelDiagram(dance,{end:306.4,name:'La perdue (chapelloise) DUO BONNIN CAMPIN(1)',cues},value=>value);
+  const starts=diagram=>diagram.figures.filter(figure=>figure.section).map(figure=>figure.t);
+  assert.equal(starts(make([]))[0],7.06);
+  assert.equal(Math.floor(starts(make([]))[1]),37);
+  assert.ok(Math.abs(starts(make([37.2]))[0]-7.04)<.05);
+  const diagram=make([]),nodes=[...diagram.nodes.values()],step=60/127.3/20;
+  for(let time=7.06;time<70;time+=step)for(const node of nodes){
+    const from={...diagram.position(node,time)},to=diagram.position(node,time+step);
+    assert.ok(Math.hypot(to.x-from.x,to.y-from.y)<1.2,`${node.id} saute à ${time}`);
+  }
 });

@@ -18,6 +18,21 @@ cercle(b,c){const s=TAU/12,P=4*s,io=(z)=>Math.sin(Math.PI*Math.max(0,Math.min(1,
  if(b>=28)p=mix(p,w,ramp(b,28,32));if(b>=47)p=mix(p,pr,ramp(b,47,49));if(b>=61)p=mix(p,fin,ramp(b,61,64));return{...p,r:A?'A':'B',h:b<16||b>63.5}})}
 };
 
+/* Chapelloise doublée : 8 pas en avant et 8 à reculons, puis retour ; trois changements de côté, puis on change de partenaire. */
+poses['chapelloise-doublee']=(b,c)=>{
+  const s=TAU/8,u=Math.max(0,b-32),turn=Math.min(3,Math.floor(u/8)),v=Math.min(8,u-turn*8);
+  const travel=-1.1*(b<16?b/16:b<32?(32-b)/16:0),cross=ramp(v,4,8),last=turn===3;
+  const gap=b<32?.14:seq(v,[[0,.14],[2,.095],[4,.14]]),swapped=turn%2?1-cross:cross;
+  const pass=last?0:Math.sin(Math.PI*cross)*.13*(turn%2?-1:1),next=last?cross:0;
+  const outside=(turn%2===1)!==(!last&&v>=6);
+  return Array.from({length:16},(_,i)=>{
+    const A=i%2===0,side=A?-1:1;
+    const a=(i>>1)*s+travel+side*(c+next)*s/2-side*pass,ahead=a-Math.PI/2;
+    const f=b<8||b>=24&&b<32||b>63?ahead:b<32?ahead+Math.PI:A!==outside?a:a+Math.PI;
+    return {...at(a,.88+side*gap*(1-2*swapped),f),r:A?'A':'B'};
+  });
+};
+
 const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const face=(from,to,k)=>from+wrapAngle(to-from)*k;
 /* Branle de l'Official : doubles et simples communs aux deux versions, puis la cadence (temps 28 à 32).
@@ -65,6 +80,8 @@ const officialAnchors=officialRecording.marks.map((time,index)=>{
   return step===4?[time,turn*64+48,turn*64+32]:step===5?[time,turn*64+56]:[time,turn*64+step*8];
 });
 /* Une danse peut avoir plusieurs séquences : ajouter une ligne avec le même « match » suffit. */
+/* Chapelloise : premier tour indiqué par le professeur (0:07 à 0:37). Cailloux blancs : pulsation mesurée, stable jusqu'à la fin. */
+const chapelloiseTurns=[{match:/la perdue/,duration:306,start:7.06,bpm:127.3},{match:/cailloux? blancs?/,duration:318,start:7.73,bpm:130}];
 export const noelDances=[
   {id:'official',title:"Official · chacun garde sa place (Arbeau)",match:/\bofficial|\bofficiel|ding\s*dong/,recordings:[{duration:officialRecording.duration,anchors:officialAnchors}],beats:32,bpm:120,figures:[
     [0,'Double à gauche, double à droite'],[8,'Double à gauche, double à droite'],[16,'Six simples à gauche'],
@@ -78,9 +95,11 @@ export const noelDances=[
     turns:[{match:/macadam/,duration:215,start:2.4,bpm:135.1},{match:/\bcercle\b|plard/,duration:264,start:4.8,bpm:143.7}],figures:[
     [0,'Tous au centre et retour, deux fois'],[16,'B au centre et retour'],[24,'A au centre, puis vers le B de gauche'],
     [32,'Tourner à deux'],[48,'Promenade, B à l’extérieur'],[61,'Reformer le cercle']]},
-  {id:'chapelloise',title:'Chapelloise · séquence 1',match:/chapell?oise|la perdue|cailloux? blancs?/,beats:32,bpm:114,
-    /* Cailloux blancs : pulsation mesurée sur l'enregistrement, stable jusqu'à la fin (0:37 = fin du deuxième tour) */
-    turns:[{match:/cailloux? blancs?/,duration:318,start:7.73,bpm:130}],figures:[
+  {id:'chapelloise-doublee',title:'Chapelloise · doublée (64 temps)',match:/chapell?oise|la perdue|cailloux? blancs?/,beats:64,bpm:128,turns:chapelloiseTurns,figures:[
+    [0,'Huit pas en avant'],[8,'Huit pas à reculons'],[16,'Revenir : huit pas en avant'],[24,'Huit pas à reculons'],
+    [32,'Petit saut, on revient, on change de côté'],[40,'Petit saut, on revient, on change de côté'],
+    [48,'Petit saut, on revient, on change de côté'],[56,'Petit saut, on revient, on change de partenaire']]},
+  {id:'chapelloise',title:'Chapelloise · séquence 1',match:/chapell?oise|la perdue|cailloux? blancs?/,beats:32,bpm:114,turns:chapelloiseTurns,figures:[
     [0,'Quatre pas en avant, demi-tour'],[4,'Quatre pas à reculons'],[8,'Revenir de la même façon'],
     [16,'Vers l’autre, puis on s’écarte'],[20,'Changer de place'],[24,'Vers l’autre, puis on s’écarte'],
     [28,'B passe sous le bras, A avance']]},
@@ -189,7 +208,9 @@ export function noelDiagram(dance,{cues=[],bpm,phase=0,end=0,name=''},t) {
     label:dancer.r,color:dancer.r!=='B'?'#a8262f':'#285d8b'}));
   let current=[...cues],lastTime=NaN,cached;
   const recording=dance.recordings?.find(({duration})=>Math.abs(duration-end)<.6)?.anchors;
-  const starts=()=>current.length||!turn?current:[turn.start];
+  /* une seule marque, même posée à la fin d'un tour, suffit à retrouver le premier tour */
+  const lap=dance.beats*60/tempo;
+  const starts=()=>!turn||current.length>1?current:current.length?[current[0]-Math.floor(current[0]/lap)*lap]:[turn.start];
   const beatAt=time=>recording&&!current.length?timelineBeat(recording,time):danceBeat(time,dance.beats,starts(),tempo,phase);
   const timeAt=beat=>recording&&!current.length?timelineTime(recording,beat):danceTime(beat,dance.beats,starts(),tempo,phase);
   const diagram={name:dance.title,duration:Infinity,nodes:new Map(dancers.map(node=>[node.id,node])),dancers,figures:[],
