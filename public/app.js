@@ -1,15 +1,15 @@
-import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=noel6';
-import {cuesOf, isHiddenKind, lyricsOf, openLyricsPanel, packCues, packWords, toResources, wordsFrom} from './lyrics.js?v=noel6';
-import {noelDancesFor, noelDiagram, noelFollows, noelLyricsFor, noelOriginFor, noelPage, noelSinging} from './noel-danses.js?v=noel6';
-import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=noel6';
+import {isDiagramLink, canSyncDiagram, loadDiagram, openKineticPanel} from './kinetic.js?v=noel7';
+import {cuesOf, isHiddenKind, lyricsOf, openLyricsPanel, packCues, packWords, toResources, wordsFrom} from './lyrics.js?v=noel7';
+import {noelDancesFor, noelDiagram, noelEncore, noelFollows, noelLyricsFor, noelOriginFor, noelPage, noelSinging} from './noel-danses.js?v=noel7';
+import { t, translatePage, currentLanguage, setLanguage, interfaceLocale } from './i18n.js?v=noel7';
 import {AudioDesk, clock, seconds, planSequence, trimPlanForPreview} from './audio.js?v=compact1';
 import {coursePart,courseFields,practiceFields,resourceKindFields,courseWithEdit,visiblePracticeLoop} from './course-edits.js?v=apply1';
 import {coursesByMonth} from './course-menu.js?v=course-menu1';
 import {audioDownloadList,buildAudioZip,downloadStem} from './audio-zip.js?v=course-zip1';
 import {markColors, practiceRange, trackBarSlots} from './practice.js?v=compact1';
-import {OnlineApi, DemoApi, OfflineApi, offlinePage, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=noel6';
+import {OnlineApi, DemoApi, OfflineApi, offlinePage, tourApi, previewMode, newCourse, newEntry, defaultSlides, uid} from './access.js?v=noel7';
 
-import { mapOrigin } from './map-origin.js?v=noel6';
+import { mapOrigin } from './map-origin.js?v=noel7';
 import { mountHero } from './hero.js?v=rythme';
 import { hasVisited, resumeVisit, startVisit, finishVisit, startReview, resumeReview, finishReview, visitPhase, visitPoint, tourSubtitle, tourDiagramElapsed, narrate, stopNarration } from './tour.js?v=visite-partagee';
 
@@ -2147,6 +2147,10 @@ function openLyrics(track,control) {
   const {entry}=track;
   let words=(isAdmin()&&lyricsDrafts.get(entry.id))||lyricsOf(entry);
   if(!words.length)words=builtInLyrics(entry);
+  const noel=course()?.date===noelDate,name=[entry.title,state.assets[entry.asset]?.name].filter(Boolean).join(' ');
+  const encore=words=>noel?noelEncore(name,trackDuration(entry),words):words;
+  const singing=noel?noelSinging(name,trackDuration(entry)):null;
+  words=encore(words);
   lyricsSession=openLyricsPanel({
     words,
     transport:trackTransport(track),make,button,t,clock,title:itemTitle(entry),
@@ -2158,8 +2162,10 @@ function openLyrics(track,control) {
       if(saved)lyricsDrafts.delete(entry.id);
       return saved;
     }:null,
-    prepare:course()?.date==='2026-12-25'?
-      noelSinging([entry.title,state.assets[entry.asset]?.name].filter(Boolean).join(' '),trackDuration(entry)):null,
+    prepare:singing&&(text=>{
+      const words=singing(text);
+      return words&&encore(words);
+    }),
     onChange:words=>lyricsDrafts.set(entry.id,words),
     onClose(restoreFocus){
       lyricsSession=null;

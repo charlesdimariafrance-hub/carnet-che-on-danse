@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {normalizeCourse} from '../lib/data.mjs';
 import {cuesOf,lyricsOf,packCourse,packCues,packWords,sungWord,textOf,toResources,unpackCourse,wordsFrom} from '../public/lyrics.js';
 import {t} from '../public/i18n.js';
-import {danceBeat,danceTime,noelDances,noelDancesFor,noelDiagram,noelFollows,noelLyricsFor,noelOriginFor,noelPage,noelSinging} from '../public/noel-danses.js';
+import {danceBeat,danceTime,noelDances,noelDancesFor,noelDiagram,noelFollows,noelEncore,noelLyricsFor,noelOriginFor,noelPage,noelSinging} from '../public/noel-danses.js';
 
 let n=0;const uid=()=>'id-'+(++n);
 test('les paroles et les repères traversent le serveur sans perte',()=>{
@@ -146,4 +146,18 @@ test('la carte propose les lieux choisis pour les danses de Noël',()=>{
   assert.equal(noelOriginFor("Cocanha – M'an dit Martin"),'Berry');
   assert.equal(noelOriginFor("Branle de l'Official"),'');
   assert.equal(noelOriginFor('Pavane'),'');
+});
+
+test('sur la quatrième reprise de l’Official, le premier couplet et le refrain reviennent',()=>{
+  const verse='a b c d\ne f\ng h i\nj k',refrain='l\nm n o',name="Branle de l'Official";
+  const words=noelSinging(name,123.67)([verse,refrain,verse,verse].join('\n\n'));
+  const all=noelEncore(name,123.67,words),added=all.slice(words.length);
+  assert.equal(added.length,words.length/3);
+  assert.deepEqual(added.map(word=>word.text),words.slice(0,added.length).map(word=>word.text));
+  assert.ok(Math.abs(added[0].start-82.7)<1.5);
+  assert.ok(added.every((word,index)=>word.end<=123.67&&(!index||word.start>=added[index-1].start)));
+  assert.ok(added[0].line>words.at(-1).line);
+  assert.equal(noelEncore(name,123.67,all),all);
+  assert.equal(noelEncore('Pavane',123.67,words),words);
+  assert.equal(noelEncore(name,123.67,words.slice(0,5)).length,5);
 });

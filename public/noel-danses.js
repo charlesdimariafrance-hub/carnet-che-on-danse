@@ -269,9 +269,10 @@ const sungVerses=[
   [[0,1,1.5],[3.5,4,4.5,5.5],[0,.5,1,1.5,2],[3.5,5,5.5]]];
 const sungRefrain=[[0],[11.5,13,13.5]];
 const isWord=text=>/[\p{L}\p{N}]/u.test(text);
+const isOfficial=(name,duration)=>/\bofficial|\bofficiel|ding\s*dong/.test(plain(name))&&Math.abs(duration-officialRecording.duration)<.6;
 /* Renvoie la fonction qui cale un texte collé (couplets, et le refrain écrit une fois), ou null si l'enregistrement est autre. */
 export function noelSinging(name,duration=0) {
-  if(!/\bofficial|\bofficiel|ding\s*dong/.test(plain(name))||Math.abs(duration-officialRecording.duration)>=.6)return null;
+  if(!isOfficial(name,duration))return null;
   const {marks}=officialRecording;
   const second=beat=>{
     const index=Math.min(marks.length-2,Math.floor(beat/8));
@@ -303,4 +304,25 @@ export function noelSinging(name,duration=0) {
     });
     return words;
   };
+}
+
+/* L'air de l'Official est joué quatre fois : quand le texte s'arrête après la troisième,
+   le premier tour (couplet et refrain) est rechanté sur la dernière, avec les mêmes repères. */
+export function noelEncore(name,duration,words) {
+  if(!isOfficial(name,duration))return words;
+  const {marks}=officialRecording,turn=6,last=3*turn;
+  const starts=words.map(word=>word.start).filter(Number.isFinite);
+  const end=Math.max(-1,...starts);
+  if(end<marks[2*turn]||end>marks[last]+1.5)return words;
+  const second=words.findIndex(word=>word.start!==null&&word.start>=marks[turn]-.4);
+  const again=time=>{
+    if(time===null)return null;
+    let index=marks.findLastIndex(mark=>mark<=time);
+    index=Math.min(turn,Math.max(0,index));
+    const share=(time-marks[index])/(marks[index+1]-marks[index]);
+    const from=marks[last+index],to=marks[last+index+1]??duration;
+    return +Math.max(marks[last]-.4,Math.min(duration,from+share*(to-from))).toFixed(2);
+  };
+  const line=words.at(-1).line+2;
+  return [...words,...words.slice(0,second).map(word=>({...word,line:word.line+line,start:again(word.start),end:again(word.end)}))];
 }
