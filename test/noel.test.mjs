@@ -168,7 +168,7 @@ test('les deux cercles circassiens suivent la musique relevée par le professeur
   const macadam=sections("Macadam' pyjama (Cercle circassien)",215.4),plard=sections('cercle',264.3);
   assert.equal(macadam[0],2.4);assert.ok(Math.abs(macadam[1]-30.8)<.1);assert.ok(macadam.length>=7);
   assert.equal(plard[0],4.8);assert.ok(Math.abs(plard[1]-31.5)<.1);
-  assert.equal(sections('cercle',264.3,[6,33])[0],6);
+  assert.equal(sections('cercle',264.3,[6,33,60])[0],6);
   assert.deepEqual(noelDancesFor('cercle').map(item=>item.id),['cercle']);
   assert.equal(noelTitle('cercle',264.3),'Cercle de Monsieur Plard, à Gennetines');
   assert.equal(noelTitle('Cercle circassien',264.3),'Cercle circassien');
@@ -189,7 +189,8 @@ test('la Chapelloise doublée fait un tour de 0:07 à 0:37 et enchaîne sans sau
   const starts=diagram=>diagram.figures.filter(figure=>figure.section).map(figure=>figure.t);
   assert.equal(starts(make([]))[0],7.06);
   assert.equal(Math.floor(starts(make([]))[1]),37);
-  assert.ok(Math.abs(starts(make([37.2]))[0]-7.04)<.05);
+  assert.deepEqual(starts(make([37.6])),starts(make([])));
+  assert.deepEqual(starts(make([7.4,37.6])),starts(make([])));
   const diagram=make([]),nodes=[...diagram.nodes.values()],step=60/127.3/20;
   for(let time=7.06;time<70;time+=step)for(const node of nodes){
     const from={...diagram.position(node,time)},to=diagram.position(node,time+step);

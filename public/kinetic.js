@@ -325,7 +325,7 @@ export function openKineticPanel({diagram,transport:music,free=null,make,button,
     const update=cues=>{
       setFigures(diagram.setCues(cues));
       lastTime=NaN;
-      cueStatus.textContent=diagram.cues.length?diagram.cues.length+' '+t('reprises calées'):t(diagram.timed?'Déjà calé sur cette musique.':'Tempo estimé : cale le début de chaque reprise.');
+      cueStatus.textContent=diagram.cues.length&&!diagram.timed?diagram.cues.length+' '+t('reprises calées'):t(diagram.timed?'Déjà calé sur cette musique.':'Tempo estimé : cale le début de chaque reprise.');
     };
     panel.append(make('div',{class:'kinetic-cues'},
       button(t('Début d’une reprise'),()=>update([...diagram.cues,music.state()?.time??0])),
@@ -336,7 +336,7 @@ export function openKineticPanel({diagram,transport:music,free=null,make,button,
         try{await saveCues([...diagram.cues],message=>{cueStatus.textContent=message;});}
         finally{control.disabled=false;}
       },{class:'primary'}),cueStatus));
-    cueStatus.textContent=diagram.cues.length?diagram.cues.length+' '+t('reprises calées'):t(diagram.timed?'Déjà calé sur cette musique.':'Tempo estimé : cale le début de chaque reprise.');
+    cueStatus.textContent=diagram.cues.length&&!diagram.timed?diagram.cues.length+' '+t('reprises calées'):t(diagram.timed?'Déjà calé sur cette musique.':'Tempo estimé : cale le début de chaque reprise.');
   }
   const windowWidth=()=>document.documentElement.clientWidth;
   const windowHeight=()=>window.innerHeight;

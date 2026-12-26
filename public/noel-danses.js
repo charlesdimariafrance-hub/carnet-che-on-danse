@@ -208,11 +208,11 @@ export function noelDiagram(dance,{cues=[],bpm,phase=0,end=0,name=''},t) {
     label:dancer.r,color:dancer.r!=='B'?'#a8262f':'#285d8b'}));
   let current=[...cues],lastTime=NaN,cached;
   const recording=dance.recordings?.find(({duration})=>Math.abs(duration-end)<.6)?.anchors;
-  /* une seule marque, même posée à la fin d'un tour, suffit à retrouver le premier tour */
-  const lap=dance.beats*60/tempo;
-  const starts=()=>!turn||current.length>1?current:current.length?[current[0]-Math.floor(current[0]/lap)*lap]:[turn.start];
-  const beatAt=time=>recording&&!current.length?timelineBeat(recording,time):danceBeat(time,dance.beats,starts(),tempo,phase);
-  const timeAt=beat=>recording&&!current.length?timelineTime(recording,beat):danceTime(beat,dance.beats,starts(),tempo,phase);
+  /* morceau déjà calé : une ou deux marques isolées ne le dérèglent pas ; à partir de trois, celles du professeur comptent */
+  const preset=()=>Boolean(turn)&&current.length<3;
+  const starts=()=>preset()?[turn.start]:current,pace=()=>preset()?turn.bpm:tempo;
+  const beatAt=time=>recording&&!current.length?timelineBeat(recording,time):danceBeat(time,dance.beats,starts(),pace(),phase);
+  const timeAt=beat=>recording&&!current.length?timelineTime(recording,beat):danceTime(beat,dance.beats,starts(),pace(),phase);
   const diagram={name:dance.title,duration:Infinity,nodes:new Map(dancers.map(node=>[node.id,node])),dancers,figures:[],
     position(node,time){
       if(time!==lastTime){
@@ -224,7 +224,7 @@ export function noelDiagram(dance,{cues=[],bpm,phase=0,end=0,name=''},t) {
       return {x:50+x*39,y:50+y*39,angle:Math.atan2(Math.cos(f),Math.sin(f))*180/Math.PI};
     },
     get cues(){return current;},
-    get timed(){return Boolean(recording||turn)&&!current.length;},
+    get timed(){return preset()||Boolean(recording)&&!current.length;},
     setCues(next){
       current=[...next].sort((a,b)=>a-b);
       lastTime=NaN;
