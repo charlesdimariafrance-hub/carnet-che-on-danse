@@ -197,3 +197,11 @@ test('la Chapelloise doublée fait un tour de 0:07 à 0:37 et enchaîne sans sau
     assert.ok(Math.hypot(to.x-from.x,to.y-from.y)<1.2,`${node.id} saute à ${time}`);
   }
 });
+
+test('la bourrée annonce A et B, le mot français avant sa traduction',()=>{
+  const names=noelPage(noelDances.find(item=>item.id==='bourree'),value=>value).figures.map(figure=>figure.name);
+  assert.equal(names[0],'A1 · Avant-deux');
+  assert.equal(names[1],'B1 · Croisé');
+  assert.equal(names[10],'A6 · Serpentine, la femme devant');
+  assert.equal(names.at(-1),'A8 · Quatre serpentines, la femme devant');
+});

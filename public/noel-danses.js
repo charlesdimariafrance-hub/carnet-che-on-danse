@@ -134,22 +134,22 @@ export const noelDances=[
     [257.78,"Chaîne anglaise et conversion"],
     [267.28,"Dernier refrain : traverser et revenir"]]},
   {id:'bourree',title:'Bourrée du Berry',match:/\bbourrees?\b|cocanha|m['\s]?an dit martin|peldrut|lo quintal|peiron/,
-    page:'https://atelier-choregraphie.vercel.app/danse.html?d=m:bourree-du-berry',duration:179.5,figures:[
+    page:'https://atelier-choregraphie.vercel.app/danse.html?d=m:bourree-du-berry',duration:179.5,parts:true,figures:[
     [2.88,"Avant-deux"],
     [14.75,"Croisé"],
-    [26.51,"Balancé, balancé, échange"],
+    [26.51,"Balancé, échange"],
     [38.25,"Chaîne"],
     [50.01,"Avant-deux"],
     [61.70,"Dos-à-dos"],
     [73.30,"Avant-deux"],
-    [84.89,"Épingles à cheveux"],
+    [84.89,"Épingle à cheveux"],
     [96.44,"Ronde, sens horaire"],
     [108.16,"Ronde, sens anti-horaire"],
-    [119.84,"Serpentins, jusqu’à la quadrette"],
+    [119.84,"Serpentine, la femme devant"],
     [131.66,"Croisés mussés"],
-    [143.30,"Dos-à-dos en quadrette"],
+    [143.30,"Dos-à-dos"],
     [155.00,"Croisés mussés"],
-    [166.74,"Quatre serpents, une femme devant"]]},
+    [166.74,"Quatre serpentines, la femme devant"]]},
 ];
 const plain=text=>text.normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/[’]/g,"'").toLowerCase();
 export const noelDancesFor=name=>noelDances.filter(dance=>dance.match.test(plain(name)));
@@ -161,7 +161,8 @@ export const noelOriginFor=name=>noelDancesFor(name).map(dance=>origins[dance.id
 export const noelFollows=(dance,duration,diagram)=>
   dance.page?Math.abs(dance.duration-duration)<2:Boolean(diagram.cues.length||diagram.timed);
 export const noelPage=(dance,t)=>({page:dance.page,name:t(dance.title),duration:Infinity,
-  figures:dance.figures.map(([time,name])=>({t:time,name:t(name)}))});
+    /* parts : la musique alterne A et B, un par figure ; le numéro dit combien on en a dansé */
+  figures:dance.figures.map(([time,name],index)=>({t:time,name:(dance.parts?'AB'[index%2]+(1+(index>>1))+' · ':'')+t(name)}))});
 
 /* Repères déjà relevés pour un enregistrement précis : [seconde, temps de danse].
    Entre deux repères le temps avance régulièrement ; un saut de temps compte des va-et-vient en moins. */
