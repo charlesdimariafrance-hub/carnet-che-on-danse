@@ -1400,10 +1400,8 @@ function renderCourse(c) {
     tour?null:renderPlayer('show',c.players.show),renderMusicDownload(c)];
 }
 function renderMusicDownload(c) {
+  if(tour||!isAdmin())return null; /* les musiques se téléchargent seulement depuis l'espace professeur */
   const caption=t('Télécharger les musiques (ZIP)');
-  if(tour)return make('footer',{class:'paper section-gap course-download'},wrap(
-    make('button',{type:'button',class:'primary',text:caption,disabled:true}),
-    make('span',{class:'quiet',text:t('Disponible dans les cours avec un code d’accès.')})));
   const tracks=audioDownloadList([...c.players.students,...c.players.show],state.assets,t('Morceau'));
   if(!tracks.length)return null;
   const progress=make('span',{class:'quiet',role:'status'});
